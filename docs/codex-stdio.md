@@ -74,8 +74,10 @@ JSON
 ```
 
 The bridge returns the Runtime envelope and a nonzero exit status for refusal or
-tool failure. It rejects conflicting repository arguments and does not inherit
-tokens, dotenv settings, test approvals or approval-mode overrides. It declares
+tool failure. It rejects conflicting repository arguments and keeps absolute host
+PATH entries so Quality can find installed Python/build toolchains (relative and
+empty entries are discarded). It does not inherit tokens, dotenv settings, test
+approvals or approval-mode overrides. It declares
 no approval dialog: protected writes fail with `APPROVAL_CLIENT_UI_REQUIRED`.
 It does not substitute for native tool discovery or prove native Codex approval
 support. It can inspect the actual project while a host refresh is pending.

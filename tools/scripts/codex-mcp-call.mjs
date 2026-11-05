@@ -2,9 +2,10 @@
 // Direct stdio fallback for an already-running Codex session whose MCP catalog
 // predates registration. It never supplies or fabricates a human approval.
 import { readFileSync } from "node:fs";
-import { isAbsolute, dirname } from "node:path";
+import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import { connectOfficialMcp, parseDoctorEnvelope } from "./official-mcp-client.mjs";
+import { codexServerEnv } from "./codex-server-env.mjs";
 
 const { values } = parseArgs({ options: { runtime: { type: "string" } } });
 if (!values.runtime || !isAbsolute(values.runtime)) throw new Error("--runtime must be an absolute MCP bundle path");
@@ -19,7 +20,7 @@ const session = await connectOfficialMcp({
   args: [values.runtime, "--role", "runtime"],
   cwd: request.repo,
   // Do not inherit dotenv files, approval bypasses, tokens or test settings.
-  env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: process.env.HOME, PRAXIS_SKIP_DOTENV: "1" },
+  env: codexServerEnv(),
   clientName: "codex-praxis-stdio-bridge",
 });
 try {

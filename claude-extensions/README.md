@@ -6,13 +6,16 @@ Install this Claude Desktop Extension once. Role plugins use its tools.
 
 1. Claude Desktop → **Settings** → **Extensions** → **Advanced settings** → **Install extension**
 2. Select `praxis-runtime.mcpb` from this folder
-3. Configure:
-   - Jira Base URL
-   - Jira Email
-   - Jira Project Key
-   - Jira API Token (sensitive; stored in OS Keychain / Credential Manager)
-4. Install the four role plugins from `claude-plugins/`
-5. Open Cowork, select the product folder, invoke a Skill
+3. Optionally configure Jira Base URL, Email, Project Key and API Token (sensitive;
+   stored in OS Keychain / Credential Manager). Leave them empty for local workflows
+   without Jira. Configure all required Jira fields before using Jira operations.
+4. Install the role plugins from their repositories' Releases or the Praxis marketplace
+   described in the [main installation guide](../README.md#install).
+5. Start a new chat, select the product folder and invoke a role Skill.
+
+Runtime settings are optional. Missing Jira configuration does not block local workflows;
+Jira operations report `JIRA_CONFIG_UNAVAILABLE` until configured. Leave **Approval mode**
+empty to retain the default approval behavior.
 
 Do not use `launchctl setenv`, `source .env`, or paste tokens into chat.
 

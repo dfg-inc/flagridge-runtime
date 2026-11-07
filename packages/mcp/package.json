@@ -29,7 +29,8 @@
     "@praxis/jira": "file:../../vendor/praxis-jira-0.1.0-alpha.49.tgz",
     "@praxis/knowledge": "file:../../vendor/praxis-knowledge-0.1.0-alpha.49.tgz",
     "@praxis/project-config": "file:../../vendor/praxis-project-config-0.1.0-alpha.49.tgz",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "yaml": "^2.9.0"
   },
   "files": [
     "dist",

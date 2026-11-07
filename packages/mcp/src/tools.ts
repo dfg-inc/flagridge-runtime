@@ -28,6 +28,7 @@ import { buildStoryVerification, commitServiceFix, planServiceFix } from "./stor
 import { developerWorkItemStatus, inspectWorkflow } from "./workflow-inspect.js";
 import { sessionStart } from "./session-start.js";
 import { applyCanonInit, planCanonInit } from "./canon-init.js";
+import { applyProjectProfile, previewProjectProfile } from "./project-init-profile.js";
 import { diagnoseContextTool } from "./context-tool.js";
 import { discoverFrontend } from "./frontend-discover.js";
 import { inspectRepository, repositoryBrief } from "./repository-tools.js";
@@ -315,6 +316,15 @@ async function callToolInner(
   const refused = preflight(name, args, ctx, opts.version);
   if (refused) return refused;
   try {
+    if ((name === "praxis_project_init_preview" || name === "praxis_project_init_apply") && args.configPath === undefined && args.previewFingerprint !== undefined) {
+      throw new Error("INVALID_INPUT: a reviewed-profile previewFingerprint requires the matching configPath; omit both fields for inference");
+    }
+    if ((name === "praxis_project_init_preview" || name === "praxis_project_init_apply") && args.configPath !== undefined) {
+      const data = name === "praxis_project_init_preview"
+        ? previewProjectProfile(ctx.repo, args.configPath)
+        : await applyProjectProfile(ctx.repo, args.configPath, args.previewFingerprint, ctx.confirmation);
+      return mcpEnvelope({ ok: true, operation: name, version: opts.version, ...withApprovalNote(name, data) });
+    }
     if (name === "praxis_approval_plan") {
       return mcpEnvelope({ ok: true, operation: name, version: opts.version, data: await approvalPlan(args, ctx, opts) });
     }

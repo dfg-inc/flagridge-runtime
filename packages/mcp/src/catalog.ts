@@ -61,10 +61,10 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "praxis_project_init_preview",
-    description: "PREVIEW inferred .project YAML. Does not write. No confirmation.",
+    description: "PREVIEW .project YAML. Omit configPath to infer; provide a repository-relative reviewed YAML profile for Rails or other stacks. Returns the complete profile and matching previewFingerprint without writing.",
     inputSchema: {
       type: "object",
-      properties: { repo: repoProp },
+      properties: { repo: repoProp, configPath: { type: "string", description: "Optional repository-relative reviewed project YAML file; regular file, no traversal/symlink, at most 64 KiB." } },
       additionalProperties: false,
     },
     roles: ["ba", "architect", "developer", "quality"],
@@ -73,10 +73,10 @@ export const TOOLS: ToolDef[] = [
   {
     name: "praxis_project_init_apply",
     description:
-      "WRITE .project from a previously shown inference. Requires confirmation=YES. Do not call in the same turn as preview without human approval.",
+      "WRITE .project after client approval. With configPath, requires previewFingerprint from the matching reviewed-profile preview; source and targets are rechecked after approval. Existing project variants are never overwritten. Omit configPath for existing inference behavior.",
     inputSchema: {
       type: "object",
-      properties: { repo: repoProp, confirmation: confirmProp },
+      properties: { repo: repoProp, confirmation: confirmProp, configPath: { type: "string", description: "The same repository-relative reviewed YAML profile used for preview." }, previewFingerprint: { type: "string", description: "Required with configPath: exact previewFingerprint returned by project_init_preview." } },
       required: ["confirmation"],
       additionalProperties: false,
     },

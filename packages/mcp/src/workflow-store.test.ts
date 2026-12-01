@@ -6,7 +6,7 @@ import { applyWorkflow, capabilityRoute, previewWorkflow, workflowStatus } from 
 
 describe("local workflow store", () => {
   it("persists a Jira-free workflow and does not duplicate a resumed handoff", () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-wf-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-wf-"));
     const open = {
       action: "open",
       projectId: "PRJ-LOCAL",

@@ -58,7 +58,7 @@ export function performPathReview(
 
   if (httpMode && !root) {
     const err = new Error(
-      "PRAXIS_QUALITY_ALLOWED_ROOT is required for HTTP path reviews",
+      "FLAGRIDGE_QUALITY_ALLOWED_ROOT is required for HTTP path reviews",
     );
     Object.assign(err, {
       statusCode: 400,

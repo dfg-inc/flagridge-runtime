@@ -78,12 +78,12 @@ describe("QualityStore", () => {
   it("cli review and metrics", () => {
     const store = mem();
     const r = runCli(
-      ["node", "praxis-quality", "review", "--mr", "!9", "--project", "p2"],
+      ["node", "flagridge-quality", "review", "--mr", "!9", "--project", "p2"],
       store,
     );
     expect(r.ok).toBe(true);
     const m = runCli(
-      ["node", "praxis-quality", "metrics", "--project", "p2"],
+      ["node", "flagridge-quality", "metrics", "--project", "p2"],
       store,
     );
     expect(m.ok).toBe(true);
@@ -140,9 +140,9 @@ describe("review-path engine", () => {
 
 describe("QualityStore sql.js fallback", () => {
   it("persists through sql.js when node:sqlite is not selected", async () => {
-    const previous = process.env.PRAXIS_QUALITY_SQLITE;
-    process.env.PRAXIS_QUALITY_SQLITE = "sqljs";
-    const dir = mkdtempSync(join(tmpdir(), "praxis-sqljs-"));
+    const previous = process.env.FLAGRIDGE_QUALITY_SQLITE;
+    process.env.FLAGRIDGE_QUALITY_SQLITE = "sqljs";
+    const dir = mkdtempSync(join(tmpdir(), "flagridge-sqljs-"));
     const db = join(dir, "quality.sqlite");
     try {
       const store = await QualityStore.create(db);
@@ -155,8 +155,8 @@ describe("QualityStore sql.js fallback", () => {
       expect(store2.report("p1").reviews).toHaveLength(1);
       store2.close();
     } finally {
-      if (previous === undefined) delete process.env.PRAXIS_QUALITY_SQLITE;
-      else process.env.PRAXIS_QUALITY_SQLITE = previous;
+      if (previous === undefined) delete process.env.FLAGRIDGE_QUALITY_SQLITE;
+      else process.env.FLAGRIDGE_QUALITY_SQLITE = previous;
       rmSync(dir, { recursive: true, force: true });
     }
   });

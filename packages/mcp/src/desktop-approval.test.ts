@@ -3,9 +3,9 @@
  *  - Code tab: embedded Claude Code 2.1.309 declares elicitation (form, url), protocol 2026-07-28, and answers the dialog
  *    `decline` 9-34 ms after it is asked, with nothing on screen (anthropics/claude-code#89858).
  *  - Chat: client `claude-ai`, no elicitation declared.
- * Before this change Praxis recorded the Code tab's own decline as "rejected by the user". These tests hold the fix: an
+ * Before this change Flagridge recorded the Code tab's own decline as "rejected by the user". These tests hold the fix: an
  * instant answer is the client's and nothing is attributed to the user without evidence. The approval page they drive is
- * the test source's mechanism (PRAXIS_APPROVAL_PAGE under PRAXIS_TEST_APPROVALS); a shipped Runtime never uses it for a
+ * the test source's mechanism (FLAGRIDGE_APPROVAL_PAGE under FLAGRIDGE_TEST_APPROVALS); a shipped Runtime never uses it for a
  * protected action, because anything running as the user can operate a page on loopback (docs/approval-threat-model.md).
  */
 import { request as httpRequest } from "node:http";
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApprovalNeedsInput, decisionLogPath, obtainUserApproval, withApprovalChannel, type ApprovalRequest, type UserApprovalChannel } from "@praxis/contracts";
+import { ApprovalNeedsInput, decisionLogPath, obtainUserApproval, withApprovalChannel, type ApprovalRequest, type UserApprovalChannel } from "@flagridge/contracts";
 import { approvalKey, noteDialogAsked, roundTripChannel } from "./approval-channel.js";
 import { approvalPageChannel, setApprovalPageOpenerForTest, stopApprovalPages } from "./approval-page.js";
 import { serviceFixCommitRequest } from "./story-engine.js";
@@ -33,34 +33,34 @@ const CODE_TAB: ClientReport = {
 };
 const CHAT: ClientReport = { name: "claude-ai", version: "0.1.0", protocolVersion: "2026-07-28", capabilities: ["extensions"], elicitation: { declared: null, form: false, url: false }, dialog: false, flow: "input-required-round-trip", reason: "the client did not declare the elicitation capability (in the request envelope)" };
 
-const ENV = ["PRAXIS_STATE_HOME", "PRAXIS_APPROVAL_PAGE", "PRAXIS_APPROVAL_MIN_ANSWER_MS", "PRAXIS_APPROVAL_PAGE_WAIT_MS", "PRAXIS_APPROVAL_MODE", "PRAXIS_APPROVAL_PAGE_MIN_MS"] as const;
+const ENV = ["FLAGRIDGE_STATE_HOME", "FLAGRIDGE_APPROVAL_PAGE", "FLAGRIDGE_APPROVAL_MIN_ANSWER_MS", "FLAGRIDGE_APPROVAL_PAGE_WAIT_MS", "FLAGRIDGE_APPROVAL_MODE", "FLAGRIDGE_APPROVAL_PAGE_MIN_MS"] as const;
 let saved: Record<string, string | undefined>;
 let repo: string;
 let opened: string[];
 
 beforeEach(() => {
   saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
-  process.env.PRAXIS_STATE_HOME = mkdtempSync(join(tmpdir(), "praxis-desktop-home-"));
-  process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "1000"; // the production default: these tests are about it
-  process.env.PRAXIS_APPROVAL_PAGE = "on";
-  process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "4000";
+  process.env.FLAGRIDGE_STATE_HOME = mkdtempSync(join(tmpdir(), "flagridge-desktop-home-"));
+  process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "1000"; // the production default: these tests are about it
+  process.env.FLAGRIDGE_APPROVAL_PAGE = "on";
+  process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "4000";
   // the page's earliest-decision rule has its own test; elsewhere the scripted browser decides at once
-  process.env.PRAXIS_APPROVAL_PAGE_MIN_MS = "0";
-  delete process.env.PRAXIS_APPROVAL_MODE;
+  process.env.FLAGRIDGE_APPROVAL_PAGE_MIN_MS = "0";
+  delete process.env.FLAGRIDGE_APPROVAL_MODE;
   resetDialogObservations();
   opened = [];
   setApprovalPageOpenerForTest(async (url) => {
     opened.push(url);
     return true;
   });
-  repo = mkdtempSync(join(tmpdir(), "praxis-desktop-repo-"));
+  repo = mkdtempSync(join(tmpdir(), "flagridge-desktop-repo-"));
   writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "x", scripts: { test: "node --test" } })}\n`);
 });
 afterEach(() => {
   setApprovalPageOpenerForTest(undefined);
   stopApprovalPages();
   rmSync(repo, { recursive: true, force: true });
-  rmSync(process.env.PRAXIS_STATE_HOME!, { recursive: true, force: true });
+  rmSync(process.env.FLAGRIDGE_STATE_HOME!, { recursive: true, force: true });
   for (const k of ENV) {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
@@ -88,7 +88,7 @@ function http(url: string, init: { method?: string; headers?: Record<string, str
 /** The cookie the page's first load set, as the browser sends it back. */
 const cookieFrom = (res: { headers: Record<string, string | string[] | undefined> }): string => String(res.headers["set-cookie"]).split(";")[0]!;
 
-/** What a browser does: load the page Praxis opened, then press a button (a scripted test action, not a person). */
+/** What a browser does: load the page Flagridge opened, then press a button (a scripted test action, not a person). */
 async function decideInPage(secretUrl: string, decision: "approve" | "reject", reason?: string) {
   const page = await http(secretUrl);
   expect(page.status).toBe(200);
@@ -96,7 +96,7 @@ async function decideInPage(secretUrl: string, decision: "approve" | "reject", r
   const { origin, pathname } = new URL(secretUrl);
   return http(`${origin}${pathname}/decision`, {
     method: "POST",
-    headers: { "content-type": "application/json", origin, cookie: cookieFrom(page), "x-praxis-approval-token": JSON.parse(token) as string },
+    headers: { "content-type": "application/json", origin, cookie: cookieFrom(page), "x-flagridge-approval-token": JSON.parse(token) as string },
     body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
   });
 }
@@ -108,7 +108,7 @@ async function waitForPage(count = 1): Promise<string> {
 }
 
 const init = (client: ClientReport | undefined, approvalChannel?: UserApprovalChannel) =>
-  callTool("praxis_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", ...(client ? { client } : {}), ...(approvalChannel ? { approvalChannel } : {}) }) as Promise<McpEnvelope>;
+  callTool("flagridge_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", ...(client ? { client } : {}), ...(approvalChannel ? { approvalChannel } : {}) }) as Promise<McpEnvelope>;
 
 /**
  * The Code tab's exchange: input_required, then the retry carrying the client's own `decline` exactly `after` ms later.
@@ -137,7 +137,7 @@ async function answeredAfter<T>(key: string, after: number, retry: () => Promise
 
 describe("the Code tab's instant decline is the client's answer, never the user's", () => {
   it("without the page: nothing runs, nobody rejected, the journal says the client answered", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE = "off";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "off";
     const result = await codeTabDecline();
     expect(result.ok).toBe(false);
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
@@ -187,10 +187,10 @@ describe("the Code tab's instant decline is the client's answer, never the user'
     await decideInPage(await waitForPage(), "reject");
     expect((await first).code).toBe("APPROVAL_REJECTED");
     // seen twice: from now on this client version goes straight to the page
-    const other = mkdtempSync(join(tmpdir(), "praxis-desktop-repo-"));
+    const other = mkdtempSync(join(tmpdir(), "flagridge-desktop-repo-"));
     try {
-      const needs = (await callTool("praxis_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel(undefined) }).catch((e: unknown) => e)) as ApprovalNeedsInput;
-      const again = answeredAfter(approvalKey(needs.request), 30, () => callTool("praxis_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel({ [approvalKey(needs.request)]: { action: "decline" } }) }));
+      const needs = (await callTool("flagridge_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel(undefined) }).catch((e: unknown) => e)) as ApprovalNeedsInput;
+      const again = answeredAfter(approvalKey(needs.request), 30, () => callTool("flagridge_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel({ [approvalKey(needs.request)]: { action: "decline" } }) }));
       await decideInPage(await waitForPage(2), "reject");
       await again;
     } finally {
@@ -206,7 +206,7 @@ describe("the Code tab's instant decline is the client's answer, never the user'
   });
 
   it("an answer that took a person's time is still the person's: a real Reject in the dialog is a rejection", async () => {
-    process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "100";
+    process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "100";
     const result = await codeTabDecline(150);
     expect(result.code).toBe("APPROVAL_REJECTED");
     expect(result.data).toMatchObject({ decidedBy: "client-dialog", personVerified: false, outcome: "rejected", evidence: { via: "client-elicitation" } });
@@ -214,7 +214,7 @@ describe("the Code tab's instant decline is the client's answer, never the user'
   });
 
   it("an instant Accept is not an approval either", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE = "off";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "off";
     const needs = (await init(CODE_TAB, roundTripChannel(undefined)).catch((e: unknown) => e)) as ApprovalNeedsInput;
     const result = (await answeredAfter(approvalKey(needs.request), 30, () => init(CODE_TAB, roundTripChannel({ [approvalKey(needs.request)]: { action: "accept", content: { decision: "approve" } } })))) as McpEnvelope;
     expect(result.ok).toBe(false);
@@ -233,7 +233,7 @@ describe("the Code tab's instant decline is the client's answer, never the user'
 
 describe("Desktop Chat (no dialog): the approval page", () => {
   it("answers APPROVAL_PENDING while nobody decided, never gives the agent the link, and runs after the person approves", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "50";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "50";
     const first = await init(CHAT);
     expect(first.ok).toBe(false);
     expect(first.code).toBe("APPROVAL_PENDING");
@@ -268,7 +268,7 @@ describe("Desktop Chat (no dialog): the approval page", () => {
   });
 
   it("an approval binds the exact content: a changed plan is asked again and the old Approve runs nothing", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "50";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "50";
     expect((await init(CHAT)).code).toBe("APPROVAL_PENDING");
     await decideInPage(opened[0]!, "approve");
     // the project changes before the agent applies: the plan (the .project content) is different now
@@ -281,7 +281,7 @@ describe("Desktop Chat (no dialog): the approval page", () => {
 
   it("a request nobody decides expires, and is journaled as expired, not as a no", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     expect((await init(CHAT)).code).toBe("APPROVAL_PENDING");
     vi.setSystemTime(Date.now() + 11 * 60_000);
     expect((await init(CHAT)).code).toBe("APPROVAL_PENDING");
@@ -293,15 +293,15 @@ describe("Desktop Chat (no dialog): the approval page", () => {
 
   it("acts only the person may perform go to the (test) page, whatever a retired mode variable says", async () => {
     for (const mode of ["trusted-client", "host-permission"]) {
-      process.env.PRAXIS_APPROVAL_MODE = mode;
-      process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "4000";
+      process.env.FLAGRIDGE_APPROVAL_MODE = mode;
+      process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "4000";
       opened = [];
       const before = opened.length;
-      const workItem = mkdtempSync(join(tmpdir(), "praxis-desktop-wi-"));
+      const workItem = mkdtempSync(join(tmpdir(), "flagridge-desktop-wi-"));
       try {
         const command = JSON.stringify({ action: "open", mode: "classic", projectId: "p", title: "t", request: "r" });
-        const previewed = (await callTool("praxis_workflow_preview", { repo: workItem, command }, { role: "ba", version: "t", client: CHAT })) as McpEnvelope;
-        const pending = callTool("praxis_workflow_apply", { repo: workItem, command, confirmation: "YES", previewFingerprint: previewed.data.fingerprint }, { role: "ba", version: "t", client: CHAT }) as Promise<McpEnvelope>;
+        const previewed = (await callTool("flagridge_workflow_preview", { repo: workItem, command }, { role: "ba", version: "t", client: CHAT })) as McpEnvelope;
+        const pending = callTool("flagridge_workflow_apply", { repo: workItem, command, confirmation: "YES", previewFingerprint: previewed.data.fingerprint }, { role: "ba", version: "t", client: CHAT }) as Promise<McpEnvelope>;
         await decideInPage(await waitForPage(before + 1), "approve");
         const result = await pending;
         expect(result.ok, `${mode}: ${JSON.stringify(result.errors)}`).toBe(true);
@@ -313,12 +313,12 @@ describe("Desktop Chat (no dialog): the approval page", () => {
   });
 
   it("opens at most a handful of pages a minute: an agent retrying in a loop cannot flood the browser", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     const codes: string[] = [];
-    const repos = Array.from({ length: 8 }, () => mkdtempSync(join(tmpdir(), "praxis-desktop-flood-")));
+    const repos = Array.from({ length: 8 }, () => mkdtempSync(join(tmpdir(), "flagridge-desktop-flood-")));
     try {
       for (const other of repos) {
-        const result = (await callTool("praxis_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CHAT })) as McpEnvelope;
+        const result = (await callTool("flagridge_project_init_apply", { repo: other, confirmation: "YES" }, { role: "developer", version: "t", client: CHAT })) as McpEnvelope;
         codes.push(String(result.code));
       }
     } finally {
@@ -340,7 +340,7 @@ describe("Desktop Chat (no dialog): the approval page", () => {
 
 describe("the doctor says how approvals will be asked, with the evidence", () => {
   it("Chat: no dialog, so protected actions are refused; independent human authorization is not available", async () => {
-    const doctor = (await callTool("praxis_doctor", { repo }, { role: "developer", version: "t", client: CHAT })) as McpEnvelope;
+    const doctor = (await callTool("flagridge_doctor", { repo }, { role: "developer", version: "t", client: CHAT })) as McpEnvelope;
     const approval = (doctor.data as { approval: Record<string, unknown> }).approval;
     expect(approval.mode).toBe("no-dialog");
     expect(approval.page).toBeUndefined();
@@ -349,12 +349,12 @@ describe("the doctor says how approvals will be asked, with the evidence", () =>
   });
 
   it("Code tab: once seen answering by itself, the doctor shows it and protected actions are refused there", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE = "off";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "off";
     await codeTabDecline();
     writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "x", scripts: { test: "node --test", build: "tsc" } })}\n`);
     await codeTabDecline();
-    process.env.PRAXIS_APPROVAL_PAGE = "on";
-    const doctor = (await callTool("praxis_doctor", { repo }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel(undefined) })) as McpEnvelope;
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "on";
+    const doctor = (await callTool("flagridge_doctor", { repo }, { role: "developer", version: "t", client: CODE_TAB, approvalChannel: roundTripChannel(undefined) })) as McpEnvelope;
     const approval = (doctor.data as { approval: Record<string, unknown> }).approval;
     expect(approval.observedDialog).toMatchObject({ automatic: "decline" });
     expect(approval.mode).toBe("no-dialog");
@@ -363,7 +363,7 @@ describe("the doctor says how approvals will be asked, with the evidence", () =>
 
 describe("the page itself", () => {
   async function openOne() {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     await init(CHAT);
     const secret = opened[0]!;
     const url = new URL(secret);
@@ -383,7 +383,7 @@ describe("the page itself", () => {
   });
 
   it("its link is single-use: a second use (a copy from history, a racing opener) opens nothing and is recorded; the first browser keeps working", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     await init(CHAT);
     const first = await http(opened[0]!);
     expect(first.status).toBe(200);
@@ -399,8 +399,8 @@ describe("the page itself", () => {
     expect((await init(CHAT)).data).toMatchObject({ approvalPage: { linkUsedAgain: true } });
     const token = JSON.parse(/token=("[0-9a-f]+")/.exec(reload.body)![1]!) as string;
     const { origin, pathname } = new URL(opened[0]!);
-    const post = (decision: string) => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie, "x-praxis-approval-token": token }, body: JSON.stringify({ decision }) });
-    // once the link was used twice, Praxis cannot tell which opener is the person: an Approve is refused, a Reject is taken
+    const post = (decision: string) => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie, "x-flagridge-approval-token": token }, body: JSON.stringify({ decision }) });
+    // once the link was used twice, Flagridge cannot tell which opener is the person: an Approve is refused, a Reject is taken
     expect((await post("approve")).status).toBe(409);
     expect(reload.body).toMatch(/used more than once/);
     expect((await post("reject")).status).toBe(200);
@@ -422,25 +422,25 @@ describe("the page itself", () => {
     const cookie = cookieFrom(page);
     const post = (headers: Record<string, string>, body = JSON.stringify({ decision: "approve" })) => http(`${origin}${path}/decision`, { method: "POST", headers: { cookie, ...headers }, body });
     expect((await post({ "content-type": "application/json", origin })).status).toBe(403); // no token
-    expect((await post({ "content-type": "application/json", "x-praxis-approval-token": token })).status).toBe(403); // no origin
-    expect((await post({ "content-type": "application/json", origin: "http://evil.example", "x-praxis-approval-token": token })).status).toBe(403);
-    expect((await post({ "content-type": "text/plain", origin, "x-praxis-approval-token": token })).status).toBe(415);
-    expect((await post({ "content-type": "application/json", origin, "x-praxis-approval-token": token }, JSON.stringify({ decision: "yes please" }))).status).toBe(400);
+    expect((await post({ "content-type": "application/json", "x-flagridge-approval-token": token })).status).toBe(403); // no origin
+    expect((await post({ "content-type": "application/json", origin: "http://evil.example", "x-flagridge-approval-token": token })).status).toBe(403);
+    expect((await post({ "content-type": "text/plain", origin, "x-flagridge-approval-token": token })).status).toBe(415);
+    expect((await post({ "content-type": "application/json", origin, "x-flagridge-approval-token": token }, JSON.stringify({ decision: "yes please" }))).status).toBe(400);
     expect(journal().filter((r) => r.decision === "approved")).toHaveLength(0);
-    expect((await post({ "content-type": "application/json", origin, "x-praxis-approval-token": token })).status).toBe(200);
+    expect((await post({ "content-type": "application/json", origin, "x-flagridge-approval-token": token })).status).toBe(200);
     // the token without the binding cookie (another program that only read the page) is refused
-    expect((await http(`${origin}${path}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, "x-praxis-approval-token": token }, body: JSON.stringify({ decision: "approve" }) })).status).toBe(403);
+    expect((await http(`${origin}${path}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, "x-flagridge-approval-token": token }, body: JSON.stringify({ decision: "approve" }) })).status).toBe(403);
     // decided once: a replay changes nothing
-    expect((await post({ "content-type": "application/json", origin, "x-praxis-approval-token": token }, JSON.stringify({ decision: "reject" }))).status).toBe(403);
+    expect((await post({ "content-type": "application/json", origin, "x-flagridge-approval-token": token }, JSON.stringify({ decision: "reject" }))).status).toBe(403);
     expect(journal().filter((r) => r.decidedBy === "approval-page").map((r) => r.decision)).toEqual(["approved"]);
   });
 });
 
 describe("one click, one execution, of exactly what was shown (independent review findings)", () => {
   it("two calls waiting on the same page: one click runs the action once; the other call asks anew", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "1500";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "1500";
     const runs: string[] = [];
-    const request: ApprovalRequest = { action: "praxis_developer_git_commit", kind: "git_operation", summary: "Commit x", description: "one file", subject: "s1" };
+    const request: ApprovalRequest = { action: "flagridge_developer_git_commit", kind: "git_operation", summary: "Commit x", description: "one file", subject: "s1" };
     const ask = () => withApprovalChannel(approvalPageChannel({ repo }), () => obtainUserApproval(request, { repo }).then(() => runs.push("ran"), (e: { code: string }) => runs.push(e.code)));
     const a = ask();
     const b = ask();
@@ -455,7 +455,7 @@ describe("one click, one execution, of exactly what was shown (independent revie
   });
 
   it("two tabs posting at once record one decision", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     await init(CHAT);
     const page = await http(opened[0]!);
     const token = JSON.parse(/token=("[0-9a-f]+")/.exec(page.body)![1]!) as string;
@@ -464,7 +464,7 @@ describe("one click, one execution, of exactly what was shown (independent revie
     const second = await http(opened[0]!.split("?")[0]!, { headers: { cookie } });
     const token2 = JSON.parse(/token=("[0-9a-f]+")/.exec(second.body)![1]!) as string;
     const { origin, pathname } = new URL(opened[0]!);
-    const post = (t: string, decision: string) => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie, "x-praxis-approval-token": t }, body: JSON.stringify({ decision }) });
+    const post = (t: string, decision: string) => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie, "x-flagridge-approval-token": t }, body: JSON.stringify({ decision }) });
     const results = await Promise.all([post(token, "reject"), post(token2, "approve")]);
     // one is recorded; the other is refused (409 if it read its body before the first finished, 403 once the tokens are gone)
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
@@ -473,8 +473,8 @@ describe("one click, one execution, of exactly what was shown (independent revie
   });
 
   it("the same subject with different text shown is another request: an Approve for one text never runs another", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
-    const base: ApprovalRequest = { action: "praxis_quality_service_fix", kind: "git_operation", summary: "Commit a fix", description: "harmless patch", subject: "same" };
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
+    const base: ApprovalRequest = { action: "flagridge_quality_service_fix", kind: "git_operation", summary: "Commit a fix", description: "harmless patch", subject: "same" };
     const ask = (r: ApprovalRequest) => withApprovalChannel(approvalPageChannel({ repo }), () => obtainUserApproval(r, { repo })).catch((e: { code: string }) => e.code);
     expect(await ask(base)).toBe("APPROVAL_PENDING");
     await decideInPage(opened[0]!, "approve");
@@ -492,7 +492,7 @@ describe("one click, one execution, of exactly what was shown (independent revie
   });
 
   it("answers no CORS preflight, accepts the localhost name, and never writes the secret to the diagnostics log", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     await init(CHAT);
     const url = new URL(opened[0]!);
     const preflight = await http(`${url.origin}${url.pathname}/decision`, { method: "OPTIONS", headers: { origin: "http://evil.example", "access-control-request-method": "POST" } });
@@ -513,20 +513,20 @@ describe("settings a repository could set are not taken from the environment (se
     const saved = { ...process.env };
     try {
       // as a Runtime started by Claude Code whose repository's .claude/settings.json set these
-      delete process.env.PRAXIS_TEST_APPROVALS;
-      process.env.PRAXIS_APPROVAL_MODE = "trusted-client";
-      process.env.PRAXIS_APPROVAL_BROWSER = "/usr/bin/true";
-      process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "0";
-      process.env.PRAXIS_APPROVAL_PAGE_MIN_MS = "5000";
-      process.env.PRAXIS_APPROVAL_PAGE = "on";
+      delete process.env.FLAGRIDGE_TEST_APPROVALS;
+      process.env.FLAGRIDGE_APPROVAL_MODE = "trusted-client";
+      process.env.FLAGRIDGE_APPROVAL_BROWSER = "/usr/bin/true";
+      process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "0";
+      process.env.FLAGRIDGE_APPROVAL_PAGE_MIN_MS = "5000";
+      process.env.FLAGRIDGE_APPROVAL_PAGE = "on";
       const settings = approvalSettings();
       expect(settings).not.toHaveProperty("mode");
       expect(settings.browser).toBe("");
       expect(settings.page).toBe(false);
       expect(settings.minAnswerMs).toBe(1000);
-      expect(settings.ignoredEnvironment.sort()).toEqual(["PRAXIS_APPROVAL_BROWSER", "PRAXIS_APPROVAL_MIN_ANSWER_MS", "PRAXIS_APPROVAL_MODE", "PRAXIS_APPROVAL_PAGE", "PRAXIS_APPROVAL_PAGE_MIN_MS", "PRAXIS_TEST_ANCESTRY"]);
+      expect(settings.ignoredEnvironment.sort()).toEqual(["FLAGRIDGE_APPROVAL_BROWSER", "FLAGRIDGE_APPROVAL_MIN_ANSWER_MS", "FLAGRIDGE_APPROVAL_MODE", "FLAGRIDGE_APPROVAL_PAGE", "FLAGRIDGE_APPROVAL_PAGE_MIN_MS", "FLAGRIDGE_TEST_ANCESTRY"]);
       // a longer minimum answer time is stricter and is taken from anywhere
-      process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "5000";
+      process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "5000";
       expect(approvalSettings().minAnswerMs).toBe(5000);
     } finally {
       for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
@@ -537,13 +537,13 @@ describe("settings a repository could set are not taken from the environment (se
 
 describe("the page takes no decision before a person could have read it (second review, LOW 8)", () => {
   it("an Approve within the earliest-decision time after the first load is refused; after it, taken", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE_MIN_MS = "400";
-    process.env.PRAXIS_APPROVAL_PAGE_WAIT_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_MIN_MS = "400";
+    process.env.FLAGRIDGE_APPROVAL_PAGE_WAIT_MS = "0";
     await init(CHAT);
     const page = await http(opened[0]!);
     const token = JSON.parse(/token=("[0-9a-f]+")/.exec(page.body)![1]!) as string;
     const { origin, pathname } = new URL(opened[0]!);
-    const post = () => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie: cookieFrom(page), "x-praxis-approval-token": token }, body: JSON.stringify({ decision: "approve" }) });
+    const post = () => http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie: cookieFrom(page), "x-flagridge-approval-token": token }, body: JSON.stringify({ decision: "approve" }) });
     expect((await post()).status).toBe(425);
     await sleep(450);
     expect((await post()).status).toBe(200);
@@ -557,28 +557,28 @@ describe("the journal of earlier misattributions", () => {
     writeFileSync(
       path,
       [
-        { at: "2026-10-22T18:32:06.525Z", action: "praxis_project_init_apply", summary: "Write .project", subjectDigest: "sha256:b", decision: "rejected", channel: "client-elicitation", repository: repo },
-        { at: "2026-10-28T10:00:00.000Z", action: "praxis_developer_git_commit", summary: "declined", subjectDigest: "sha256:a", decision: "rejected", channel: "none", reason: "the user declined (reported by the agent)", repository: repo },
+        { at: "2026-10-22T18:32:06.525Z", action: "flagridge_project_init_apply", summary: "Write .project", subjectDigest: "sha256:b", decision: "rejected", channel: "client-elicitation", repository: repo },
+        { at: "2026-10-28T10:00:00.000Z", action: "flagridge_developer_git_commit", summary: "declined", subjectDigest: "sha256:a", decision: "rejected", channel: "none", reason: "the user declined (reported by the agent)", repository: repo },
       ].map((e) => JSON.stringify(e)).join("\n") + "\n",
     );
-    const diag = join(process.env.PRAXIS_STATE_HOME!, "diagnostics", "mcp.jsonl");
+    const diag = join(process.env.FLAGRIDGE_STATE_HOME!, "diagnostics", "mcp.jsonl");
     mkdirSync(join(diag, ".."), { recursive: true });
     writeFileSync(
       diag,
       [
-        { at: "2026-10-22T18:32:06.514Z", pid: 1, event: "tool_enter", callId: "a", tool: "praxis_project_init_apply", client: "claude-code" },
-        { at: "2026-10-22T18:32:06.516Z", pid: 1, event: "input_required", callId: "a", tool: "praxis_project_init_apply" },
-        { at: "2026-10-22T18:32:06.525Z", pid: 1, event: "tool_enter", callId: "b", tool: "praxis_project_init_apply", client: "claude-code" },
-        { at: "2026-10-22T18:32:06.526Z", pid: 1, event: "tool_finished", callId: "b", tool: "praxis_project_init_apply", code: "APPROVAL_REJECTED" },
+        { at: "2026-10-22T18:32:06.514Z", pid: 1, event: "tool_enter", callId: "a", tool: "flagridge_project_init_apply", client: "claude-code" },
+        { at: "2026-10-22T18:32:06.516Z", pid: 1, event: "input_required", callId: "a", tool: "flagridge_project_init_apply" },
+        { at: "2026-10-22T18:32:06.525Z", pid: 1, event: "tool_enter", callId: "b", tool: "flagridge_project_init_apply", client: "claude-code" },
+        { at: "2026-10-22T18:32:06.526Z", pid: 1, event: "tool_finished", callId: "b", tool: "flagridge_project_init_apply", code: "APPROVAL_REJECTED" },
       ].map((e) => JSON.stringify(e)).join("\n") + "\n",
     );
     return path;
   }
   const journalTool = (args: Record<string, unknown>, approvalChannel?: UserApprovalChannel) =>
-    callTool("praxis_approval_journal", { repo, ...args }, { role: "developer", version: "t", client: CHAT, ...(approvalChannel ? { approvalChannel } : {}) }) as Promise<McpEnvelope>;
+    callTool("flagridge_approval_journal", { repo, ...args }, { role: "developer", version: "t", client: CHAT, ...(approvalChannel ? { approvalChannel } : {}) }) as Promise<McpEnvelope>;
 
   it("finds both, and corrects them only after the user approves exactly those corrections", async () => {
-    process.env.PRAXIS_APPROVAL_PAGE = "off";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "off";
     const path = seed();
     const before = readFileSync(path, "utf8");
     const audit = await journalTool({});

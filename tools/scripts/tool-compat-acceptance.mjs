@@ -25,14 +25,14 @@ const { packClaudeExtension } = await import("./pack-claude-extension.mjs");
 const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, hostedCleanEnv, parseDoctorEnvelope, versionNegotiationLegacy } = await import("./official-mcp-client.mjs");
 const dist = await packClaudeExtension(version);
-const now = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), mkdtempSync(join(tmpdir(), "praxis-tc-")));
-const ref = process.env.PRAXIS_ALPHA48_REF ?? "5b4785f";
-const old = spawnSync("git", ["show", `${ref}:plugins/runtime/server/praxis-mcp.cjs`], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
+const now = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), mkdtempSync(join(tmpdir(), "flagridge-tc-")));
+const ref = process.env.FLAGRIDGE_ALPHA48_REF ?? "5b4785f";
+const old = spawnSync("git", ["show", `${ref}:plugins/runtime/server/flagridge-mcp.cjs`], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
 if (old.status !== 0) {
   console.error(`FAIL tool-compat: cannot read the alpha.48 bundle at ${ref}`);
   process.exit(1);
 }
-const oldBundle = join(mkdtempSync(join(tmpdir(), "praxis-tc-old-")), "praxis-mcp.cjs");
+const oldBundle = join(mkdtempSync(join(tmpdir(), "flagridge-tc-old-")), "flagridge-mcp.cjs");
 writeFileSync(oldBundle, old.stdout);
 
 const fail = (m) => {
@@ -41,7 +41,7 @@ const fail = (m) => {
 };
 const proven = [];
 async function open(bundle, role = "runtime") {
-  return connectOfficialMcp({ command: process.execPath, args: [bundle, "--role", role], cwd: dirname(bundle), env: { ...hostedCleanEnv(now.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, PRAXIS_SKIP_DOTENV: "1" }, versionNegotiation: versionNegotiationLegacy(), timeoutMs: 20_000, clientVersion: version });
+  return connectOfficialMcp({ command: process.execPath, args: [bundle, "--role", role], cwd: dirname(bundle), env: { ...hostedCleanEnv(now.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, FLAGRIDGE_SKIP_DOTENV: "1" }, versionNegotiation: versionNegotiationLegacy(), timeoutMs: 20_000, clientVersion: version });
 }
 const list = async (s) => Object.fromEntries((await s.client.listTools()).tools.map((t) => [t.name, t]));
 const a = await open(oldBundle);
@@ -71,7 +71,7 @@ const problemsReal = problems.filter(Boolean);
 if (problemsReal.length) fail(problemsReal.join("; "));
 proven.push("input schemas are backward compatible (no property removed, none newly required, no type change, no enum value removed, same destructive hint)");
 const added = Object.keys(newTools).filter((n) => !oldTools[n]).sort();
-const expected = ["praxis_approval_journal", "praxis_canon_init_apply", "praxis_canon_init_preview", "praxis_context_diagnose", "praxis_frontend_discover", "praxis_repository_brief", "praxis_repository_inspect", "praxis_review_apply", "praxis_review_render", "praxis_workflow_commands"];
+const expected = ["flagridge_approval_journal", "flagridge_canon_init_apply", "flagridge_canon_init_preview", "flagridge_context_diagnose", "flagridge_frontend_discover", "flagridge_repository_brief", "flagridge_repository_inspect", "flagridge_review_apply", "flagridge_review_render", "flagridge_workflow_commands"];
 if (canon(added) !== canon(expected)) fail(`added tools ${added.join(", ")} differ from the expected ${expected.join(", ")}`);
 for (const n of added) {
   const t = newTools[n];
@@ -81,11 +81,11 @@ proven.push(`exactly ${added.length} tools were added (${added.join(", ")}), eac
 const changedAnnotations = Object.keys(oldTools).filter((n) => Boolean(oldTools[n].annotations?.readOnlyHint) !== Boolean(newTools[n].annotations?.readOnlyHint));
 if (changedAnnotations.length) fail(`readOnlyHint changed for ${changedAnnotations.join(", ")}`);
 proven.push("annotations of the alpha.48 tools are unchanged");
-if (!(newTools.praxis_review_render.annotations?.readOnlyHint === false && newTools.praxis_repository_inspect.annotations?.readOnlyHint === false)) fail("tools that write state or start a page server are annotated read-only");
-proven.push("praxis_review_render and praxis_repository_inspect are not annotated read-only");
+if (!(newTools.flagridge_review_render.annotations?.readOnlyHint === false && newTools.flagridge_repository_inspect.annotations?.readOnlyHint === false)) fail("tools that write state or start a page server are annotated read-only");
+proven.push("flagridge_review_render and flagridge_repository_inspect are not annotated read-only");
 
 // role-scoped servers
-const rolePlan = { ba: ["praxis_review_render", "praxis_workflow_commands"], architect: ["praxis_repository_inspect"], developer: ["praxis_repository_brief"], quality: ["praxis_repository_brief"] };
+const rolePlan = { ba: ["flagridge_review_render", "flagridge_workflow_commands"], architect: ["flagridge_repository_inspect"], developer: ["flagridge_repository_brief"], quality: ["flagridge_repository_brief"] };
 for (const [role, mustHave] of Object.entries(rolePlan)) {
   const s = await open(now.runtime, role);
   const tools = await list(s);
@@ -96,13 +96,13 @@ for (const [role, mustHave] of Object.entries(rolePlan)) {
 proven.push("role-scoped servers (ba, architect, developer, quality) expose the new tools the catalog assigns them");
 
 // every tool answers a minimal call with an envelope
-const repo = mkdtempSync(join(tmpdir(), "praxis-tc-repo-"));
-const writes = new Set(["praxis_project_init_apply", "praxis_ba_apply", "praxis_architect_apply", "praxis_developer_claim", "praxis_developer_release", "praxis_developer_complete", "praxis_developer_complete_recovery_apply", "praxis_quality_apply", "praxis_developer_git_connect_apply", "praxis_developer_git_identity_apply", "praxis_developer_git_commit", "praxis_developer_git_publish", "praxis_developer_git_merge_request", "praxis_developer_git_link_jira_apply", "praxis_workflow_apply", "praxis_quality_ensure", "praxis_jira_smoke", "praxis_jira_discover", "praxis_jira_epic", "praxis_quality_review"]);
+const repo = mkdtempSync(join(tmpdir(), "flagridge-tc-repo-"));
+const writes = new Set(["flagridge_project_init_apply", "flagridge_ba_apply", "flagridge_architect_apply", "flagridge_developer_claim", "flagridge_developer_release", "flagridge_developer_complete", "flagridge_developer_complete_recovery_apply", "flagridge_quality_apply", "flagridge_developer_git_connect_apply", "flagridge_developer_git_identity_apply", "flagridge_developer_git_commit", "flagridge_developer_git_publish", "flagridge_developer_git_merge_request", "flagridge_developer_git_link_jira_apply", "flagridge_workflow_apply", "flagridge_quality_ensure", "flagridge_jira_smoke", "flagridge_jira_discover", "flagridge_jira_epic", "flagridge_quality_review"]);
 let envelopes = 0;
 let validations = 0;
 for (const name of Object.keys(newTools)) {
   if (writes.has(name)) continue; // protected or networked tools are covered by their own acceptance scripts
-  const args = name === "praxis_session_start" ? { repo, role: "ba" } : name === "praxis_review_render" ? { repo, view: "requirements", serve: false } : name === "praxis_repository_inspect" ? { repo, repositoryId: "x" } : { repo };
+  const args = name === "flagridge_session_start" ? { repo, role: "ba" } : name === "flagridge_review_render" ? { repo, view: "requirements", serve: false } : name === "flagridge_repository_inspect" ? { repo, repositoryId: "x" } : { repo };
   let res;
   try {
     res = await b.client.callTool({ name, arguments: args });

@@ -19,7 +19,7 @@ import {
   createMockFetch,
   createMockJiraState,
   LOCALIZED_RU_TRANSITIONS,
-} from "@praxis/jira";
+} from "@flagridge/jira";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
@@ -55,8 +55,8 @@ const {
   developerCompleteRecoveryApplyOp,
   developerStatusOp,
   qualityReviewOp,
-  PraxisOpError,
-} = await import("@praxis/cli/operations");
+  FlagridgeOpError,
+} = await import("@flagridge/cli/operations");
 const {
   seedCanonicalJira,
   writeCanonicalRepo,
@@ -74,15 +74,15 @@ const {
   versionNegotiationModern,
 } = await import("./official-mcp-client.mjs");
 
-const PASSING_TEST = "node _praxis_verify.mjs";
-const FAILING_TEST = "node _praxis_fail.mjs";
+const PASSING_TEST = "node _flagridge_verify.mjs";
+const FAILING_TEST = "node _flagridge_fail.mjs";
 
 function writeProject(repo, testCmd) {
   if (testCmd === PASSING_TEST) {
-    writeFileSync(join(repo, "_praxis_verify.mjs"), "console.log('Tests 5 passed'); process.exit(0);\n");
+    writeFileSync(join(repo, "_flagridge_verify.mjs"), "console.log('Tests 5 passed'); process.exit(0);\n");
   }
   if (testCmd === FAILING_TEST) {
-    writeFileSync(join(repo, "_praxis_fail.mjs"), "process.exit(1);\n");
+    writeFileSync(join(repo, "_flagridge_fail.mjs"), "process.exit(1);\n");
   }
   writeFileSync(
     join(repo, ".project"),
@@ -122,11 +122,11 @@ async function setupReady() {
   const state = createMockJiraState({ availableTransitions: LOCALIZED_RU_TRANSITIONS });
   const fetchImpl = createMockFetch(state, { flavor: "cloud", projectKey: "PRX" });
   const seeded = await seedCanonicalJira(fetchImpl);
-  const repo = mkdtempSync(join(tmpdir(), "praxis-accept-complete-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-complete-"));
   writeCanonicalRepo(repo);
   writeProject(repo, PASSING_TEST);
   enrichChangeSpec(repo);
-  const { architectPreviewOp, architectApplyOp } = await import("@praxis/cli/operations");
+  const { architectPreviewOp, architectApplyOp } = await import("@flagridge/cli/operations");
   const preview = await architectPreviewOp({
     repo,
     epic: seeded.epicKey,
@@ -201,7 +201,7 @@ const proven = [];
   if (handoff.contract !== "developer.quality.handoff") fail("E: handoff contract");
   if (handoff.workPackageId !== WP_ID) fail("E: handoff WP");
   if (result.qualityStarted !== false || result.qualityApproved !== false) fail("F/G: quality started/approved");
-  const claim = await provider.getIssueProperty(wpKey, "praxis.claim");
+  const claim = await provider.getIssueProperty(wpKey, "flagridge.claim");
   if (claim?.state !== "active") fail(`H: persisted claim.state ${claim?.state}`);
   const status = await developerStatusOp({ repo, wp: WP_ID, provider });
   if (status.claimState && status.claimState !== "active") {
@@ -219,7 +219,7 @@ const proven = [];
     await developerCompleteOp({ repo, wp: WP_ID, confirmation: "YES", provider });
     fail("I: expected VERIFICATION_FAILED");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "VERIFICATION_FAILED") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "VERIFICATION_FAILED") {
       fail(`I: expected VERIFICATION_FAILED, got ${e instanceof Error ? e.message : e}`);
     }
   }
@@ -239,7 +239,7 @@ const proven = [];
     await developerCompleteOp({ repo, wp: WP_ID, confirmation: "YES", provider });
     fail("J: expected HANDOFF_FAILED");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "HANDOFF_FAILED") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "HANDOFF_FAILED") {
       fail(`J: expected HANDOFF_FAILED, got ${e instanceof Error ? e.message : e}`);
     }
   }
@@ -282,7 +282,7 @@ const proven = [];
     await developerCompleteOp({ repo, wp: WP_ID, confirmation: "YES", provider });
     fail("L: complete must refuse premature Done");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "PREMATURE_JIRA_DONE") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "PREMATURE_JIRA_DONE") {
       fail(`L: expected PREMATURE_JIRA_DONE, got ${e instanceof Error ? e.message : e}`);
     }
   }
@@ -305,7 +305,7 @@ const proven = [];
   if (issue.statusCategory === "done") fail("L: still Done after recovery");
   const paths = evidencePaths(repo);
   if (!existsSync(paths.evidence) || !existsSync(paths.handoff)) fail("L: missing reconciled artifacts");
-  process.env.PRAXIS_QUALITY_PORT = String(await freePort());
+  process.env.FLAGRIDGE_QUALITY_PORT = String(await freePort());
   const qa = await qualityReviewOp({
     repo,
     wp: WP_ID,
@@ -315,7 +315,7 @@ const proven = [];
   if (!qa.developerEvidence?.hasQualityHandoff) fail("L: Quality cannot discover handoff");
   if (!qa.qualityInputs?.hasHandoff) fail("L: qualityInputs missing handoff");
   if (qa.jiraMutated !== false) fail("L: Quality review mutated Jira");
-  const { stopQuality } = await import("../../node_modules/@praxis/cli/dist/quality-ensure.js");
+  const { stopQuality } = await import("../../node_modules/@flagridge/cli/dist/quality-ensure.js");
   stopQuality(repo);
   proven.push("L alpha.34 inconsistent-state recovery + Quality consumption");
 }
@@ -324,18 +324,18 @@ await packClaudeExtension(version);
 const { mcpbPath } = await ensurePackedExtension(root, version);
 const { state, fetchImpl, repo, wpKey, provider } = await setupReady();
 const httpd = await startMockJiraHttp(fetchImpl);
-const outside = mkdtempSync(join(tmpdir(), "praxis-complete-mcpb-"));
-const unpack = join(outside, "praxis-runtime");
+const outside = mkdtempSync(join(tmpdir(), "flagridge-complete-mcpb-"));
+const unpack = join(outside, "flagridge-runtime");
 mkdirSync(unpack, { recursive: true });
 const extracted = extractMcpbRuntime(mcpbPath, unpack);
 const env = {
   ...hostedCleanEnv(extracted.dest),
-  PRAXIS_JIRA_MODE: "cloud",
-  PRAXIS_JIRA_BASE_URL: httpd.baseUrl,
-  PRAXIS_JIRA_EMAIL: "test@example.com",
-  PRAXIS_JIRA_PROJECT_KEY: "PRX",
-  PRAXIS_JIRA_TOKEN: "tok",
-  PRAXIS_SKIP_DOTENV: "1",
+  FLAGRIDGE_JIRA_MODE: "cloud",
+  FLAGRIDGE_JIRA_BASE_URL: httpd.baseUrl,
+  FLAGRIDGE_JIRA_EMAIL: "test@example.com",
+  FLAGRIDGE_JIRA_PROJECT_KEY: "PRX",
+  FLAGRIDGE_JIRA_TOKEN: "tok",
+  FLAGRIDGE_SKIP_DOTENV: "1",
 };
 let session;
 try {
@@ -350,9 +350,9 @@ try {
   });
   const listed = await session.client.listTools();
   const names = (listed.tools ?? []).map((t) => t.name);
-  if (!names.includes("praxis_developer_complete")) fail("MCPB missing praxis_developer_complete");
+  if (!names.includes("flagridge_developer_complete")) fail("MCPB missing flagridge_developer_complete");
   const completeRaw = await session.client.callTool({
-    name: "praxis_developer_complete",
+    name: "flagridge_developer_complete",
     arguments: { workPackage: WP_ID, repo, confirmation: "YES" },
   });
   const completeEnv = parseDoctorEnvelope(completeRaw);

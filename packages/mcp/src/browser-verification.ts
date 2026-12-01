@@ -7,9 +7,9 @@ import { scrubbedEnv } from "./project-code-runner.js";
 
 /**
  * Browser verification. A check in checks.json of level "browser" is DATA (a list of steps and assertions), never code:
- * the Runtime does not execute anything the project wrote. A Praxis-owned driver, in its own process with a scrubbed
+ * the Runtime does not execute anything the project wrote. A Flagridge-owned driver, in its own process with a scrubbed
  * environment, serves the project's already built bundle on a loopback port, drives a real Chromium through Playwright
- * (resolved from the operator's PRAXIS_PLAYWRIGHT_DIR or from the project), allows no request outside that loopback origin,
+ * (resolved from the operator's FLAGRIDGE_PLAYWRIGHT_DIR or from the project), allows no request outside that loopback origin,
  * and returns what it saw. The result is recorded by the Runtime as `browser` evidence bound to the exact scenario, the
  * digest of the bundle that was served, the runner and the screenshots' digests. An agent cannot produce that record:
  * record-verification from an agent is stored as agent-attested.
@@ -79,7 +79,7 @@ export function validateBrowserSteps(scenarioId: string, steps: unknown): Browse
         if (!rec(v) || !sel(v.selector) || typeof v.equals !== "string") bad(scenarioId, `step ${i + 1} expectValue needs {selector, equals}`);
         break;
       default:
-        bad(scenarioId, `step ${i + 1} uses "${kind}", which is not an action or assertion Praxis drives`);
+        bad(scenarioId, `step ${i + 1} uses "${kind}", which is not an action or assertion Flagridge drives`);
     }
   });
   return steps as BrowserStep[];
@@ -113,7 +113,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 const input = JSON.parse(readFileSync(0, "utf8"));
 const NONCE = input.nonce;
-const out = (value) => { process.stdout.write("\n__PRAXIS_RESULT__" + NONCE + "__" + JSON.stringify(value) + "\n", () => process.exit(0)); };
+const out = (value) => { process.stdout.write("\n__FLAGRIDGE_RESULT__" + NONCE + "__" + JSON.stringify(value) + "\n", () => process.exit(0)); };
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2", ".map": "application/json", ".txt": "text/plain" };
 function within(root, p) { return p === root || p.startsWith(root + sep); }
 function containedDir(base, rel) {
@@ -142,7 +142,7 @@ function digestOf(root) {
   return createHash("sha256").update(entries.join("\n")).digest("hex");
 }
 // The page is served from a private COPY of the bundle: the digest is of the bytes that were served, a background process of the
-// project cannot edit them afterwards, and nothing that starts with a dot (.env, .git, .praxis) is ever copied.
+// project cannot edit them afterwards, and nothing that starts with a dot (.env, .git, .flagridge) is ever copied.
 function snapshot(src, dst) {
   let entries = 0;
   let bytes = 0;
@@ -172,7 +172,7 @@ function loadPlaywright() {
 async function main() {
   const startedAt = new Date().toISOString();
   const pw = loadPlaywright();
-  if (!pw) return out({ ok: true, result: { available: false, reason: "playwright-core was not found: the operator sets PRAXIS_PLAYWRIGHT_DIR to a directory whose node_modules has it (it is never taken from the project under test)" } });
+  if (!pw) return out({ ok: true, result: { available: false, reason: "playwright-core was not found: the operator sets FLAGRIDGE_PLAYWRIGHT_DIR to a directory whose node_modules has it (it is never taken from the project under test)" } });
   let root;
   try {
     root = containedDir(input.serviceRoot, input.serve.root);
@@ -210,7 +210,7 @@ async function main() {
     browser = await pw.chromium.launch({ headless: true, chromiumSandbox: !input.noSandbox, args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp"], ...(input.executable ? { executablePath: input.executable } : {}) });
   } catch (error) {
     server.close();
-    return out({ ok: true, result: { available: false, reason: "no browser could be started (" + String((error && error.message) || error).split("\n")[0].slice(0, 200) + "): install Chrome or set PRAXIS_BROWSER_EXECUTABLE" } });
+    return out({ ok: true, result: { available: false, reason: "no browser could be started (" + String((error && error.message) || error).split("\n")[0].slice(0, 200) + "): install Chrome or set FLAGRIDGE_BROWSER_EXECUTABLE" } });
   }
   process.on("SIGTERM", async () => { try { await browser.close(); } catch { /* going down anyway */ } process.exit(1); });
   const results = {};
@@ -329,7 +329,7 @@ export type BrowserRunInput = {
   serviceRoot: string;
   config: BrowserConfig;
   checks: Array<{ scenarioId: string; steps: BrowserStep[] }>;
-  /** Kept for callers; ignored: see PRAXIS_PLAYWRIGHT_DIR. */
+  /** Kept for callers; ignored: see FLAGRIDGE_PLAYWRIGHT_DIR. */
   playwrightDirs?: string[];
   /** When set, screenshots are written here (apply). A preview passes nothing and writes nothing. */
   artifactsDir?: string;
@@ -360,11 +360,11 @@ function sweepProcesses(home: string): void {
 }
 
 export async function runBrowserChecks(input: BrowserRunInput): Promise<BrowserRun> {
-  const home = mkdtempSync(join(tmpdir(), "praxis-browser-"));
+  const home = mkdtempSync(join(tmpdir(), "flagridge-browser-"));
   const { existsSync } = await import("node:fs");
-  const executable = process.env.PRAXIS_BROWSER_EXECUTABLE || DEFAULT_EXECUTABLES.find((p) => existsSync(p));
+  const executable = process.env.FLAGRIDGE_BROWSER_EXECUTABLE || DEFAULT_EXECUTABLES.find((p) => existsSync(p));
   // Playwright runs inside the driver process: it comes from a directory the OPERATOR names, never from the project under test (that code is agent-writable)
-  const playwrightDirs = process.env.PRAXIS_PLAYWRIGHT_DIR ? [process.env.PRAXIS_PLAYWRIGHT_DIR] : [];
+  const playwrightDirs = process.env.FLAGRIDGE_PLAYWRIGHT_DIR ? [process.env.FLAGRIDGE_PLAYWRIGHT_DIR] : [];
   try {
     return await new Promise<BrowserRun>((done) => {
       const env = { ...scrubbedEnv(home), ...(executable ? {} : {}) };
@@ -401,7 +401,7 @@ export async function runBrowserChecks(input: BrowserRunInput): Promise<BrowserR
         clearTimeout(timer);
         killGroup();
         // only a line carrying this run's nonce is a result: anything the app or a module printed cannot pose as one
-        const tag = `__PRAXIS_RESULT__${nonce}__`;
+        const tag = `__FLAGRIDGE_RESULT__${nonce}__`;
         const marker = stdout.lastIndexOf(tag);
         if (marker < 0) return done({ available: false, reason: `the browser driver gave no result: ${(stderr || stdout).trim().slice(-200)}` });
         try {
@@ -422,7 +422,7 @@ export async function runBrowserChecks(input: BrowserRunInput): Promise<BrowserR
           executable,
           artifactsDir: input.artifactsDir,
           nonce,
-          noSandbox: process.env.PRAXIS_BROWSER_NO_SANDBOX === "1",
+          noSandbox: process.env.FLAGRIDGE_BROWSER_NO_SANDBOX === "1",
           workDir: home,
           parentPid: process.pid,
           timeoutMs: input.timeoutMs ?? 240_000,

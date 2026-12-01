@@ -7,12 +7,12 @@ import { readPersistedState, type McpEnvelope } from "./workflow-test-helpers.js
 
 const call = async (tool: string, repo: string, role: string, args: Record<string, unknown>): Promise<McpEnvelope> => (await callTool(tool, { repo, ...args }, { role, version: "test" })) as McpEnvelope;
 async function step(repo: string, role: string, command: object, expectOk = true): Promise<McpEnvelope> {
-  const previewed = await call("praxis_workflow_preview", repo, role, { command: JSON.stringify(command) });
+  const previewed = await call("flagridge_workflow_preview", repo, role, { command: JSON.stringify(command) });
   if (!previewed.ok) {
     if (!expectOk) return previewed;
     throw new Error(JSON.stringify(previewed.errors));
   }
-  const applied = await call("praxis_workflow_apply", repo, role, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint as string });
+  const applied = await call("flagridge_workflow_apply", repo, role, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint as string });
   if (!expectOk) return applied;
   expect(applied.ok, JSON.stringify(applied.errors)).toBe(true);
   return applied;
@@ -23,7 +23,7 @@ const R1 = "REQ-QEM-001";
 const R2 = "REQ-QEM-002";
 
 async function setup(opts: { registry?: boolean } = {}) {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-qem-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-qem-"));
   const svc = join(repo, "svc");
   mkdirSync(svc, { recursive: true });
   writeFileSync(join(svc, "mod.mjs"), "export const a = () => 1;\nexport const b = () => 2;\n");
@@ -41,8 +41,8 @@ async function setup(opts: { registry?: boolean } = {}) {
 
 const checkFor = (ac: string, fn: string, expected: unknown, req = R1) => ({ scenarioId: `S-${ac}`, requirementId: req, acceptanceCriterionId: ac, kind: "happy", serviceId: "svc", module: "mod.mjs", call: { function: fn, args: [] }, expect: expected });
 const writeChecks = (repo: string, checks: unknown[]) => {
-  mkdirSync(join(repo, ".praxis", "quality"), { recursive: true });
-  writeFileSync(join(repo, ".praxis", "quality", "checks.json"), JSON.stringify({ checks }));
+  mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
+  writeFileSync(join(repo, ".flagridge", "quality", "checks.json"), JSON.stringify({ checks }));
 };
 
 describe("Quality evidence model through the MCP tools (S15, S17, S18, S19)", () => {
@@ -58,7 +58,7 @@ describe("Quality evidence model through the MCP tools (S15, S17, S18, S19)", ()
     const state = readPersistedState<State>(repo);
     expect(state.coverage.every((e) => e.source?.kind === "executed" && Boolean(e.source.runId))).toBe(true);
     // the same state, asked through feature-verdict, agrees about the evidence
-    const feature = await call("praxis_workflow_preview", repo, "quality", { command: JSON.stringify({ action: "feature-verdict" }) });
+    const feature = await call("flagridge_workflow_preview", repo, "quality", { command: JSON.stringify({ action: "feature-verdict" }) });
     expect((feature.data.result as { evidence: { verdict: string; gaps: string[] } }).evidence.verdict).toBe("FAIL");
     expect((feature.data.result as { gaps: string[] }).gaps.join("\n")).toContain(`${R2}: no evidence for any of 1 acceptance criteria`);
   });

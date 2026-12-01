@@ -24,26 +24,26 @@ function fail(msg) {
   process.exit(1);
 }
 
-const tests = spawnSync("npm test -w @praxis/mcp", {
+const tests = spawnSync("npm test -w @flagridge/mcp", {
   cwd: root,
   shell: true,
   encoding: "utf8",
-  env: { ...process.env, PRAXIS_SKIP_DOTENV: "1" },
+  env: { ...process.env, FLAGRIDGE_SKIP_DOTENV: "1" },
 });
 if ((tests.status ?? 1) !== 0) {
-  fail(`@praxis/mcp tests failed\n${tests.stdout}\n${tests.stderr}`);
+  fail(`@flagridge/mcp tests failed\n${tests.stdout}\n${tests.stderr}`);
 }
 
 const { mcpbPath } = await ensurePackedExtension(root, version);
 const expectedTools = [
-  "praxis_doctor",
-  "praxis_ba_preview",
-  "praxis_architect_preview",
-  "praxis_developer_claim",
-  "praxis_quality_review",
+  "flagridge_doctor",
+  "flagridge_ba_preview",
+  "flagridge_architect_preview",
+  "flagridge_developer_claim",
+  "flagridge_quality_review",
 ];
 
-const outside = mkdtempSync(join(tmpdir(), "praxis-mcp-extract-"));
+const outside = mkdtempSync(join(tmpdir(), "flagridge-mcp-extract-"));
 const sdk = mcpSdkReport();
 const proven = [
   "official MCP SDK client",
@@ -53,7 +53,7 @@ const proven = [
   "legacy initialize compatibility",
   "tools/list",
   "typed schemas",
-  "praxis_doctor",
+  "flagridge_doctor",
   "shared runtime role catalog",
   "stdout protocol-only",
 ];
@@ -61,7 +61,7 @@ const negotiated = { modern: {}, legacy: {} };
 const startupMs = {};
 
 try {
-  const unpack = join(outside, "praxis-runtime");
+  const unpack = join(outside, "flagridge-runtime");
   mkdirSync(unpack, { recursive: true });
   const extracted = extractMcpbRuntime(mcpbPath, unpack);
   if (!existsSync(extracted.runtime)) fail(`runtime missing ${extracted.runtime}`);
@@ -92,13 +92,13 @@ try {
       if (!tools.some((t) => t.name === name)) fail(`runtime missing ${name}`);
     }
     if (!envelope?.ok) fail("runtime doctor fixture failed");
-    if (JSON.stringify(envelope).includes("PRAXIS_JIRA_TOKEN=")) {
+    if (JSON.stringify(envelope).includes("FLAGRIDGE_JIRA_TOKEN=")) {
       fail("runtime doctor leaked token");
     }
     const stderr = modern.stderr();
-    if (!stderr.includes("[praxis-mcp] ready")) fail("runtime missing stderr ready");
+    if (!stderr.includes("[flagridge-mcp] ready")) fail("runtime missing stderr ready");
     if (!stderr.includes("role=runtime")) fail("runtime missing role=runtime");
-    if (stderr.includes("PRAXIS_JIRA_TOKEN=")) fail("runtime stderr leaked token");
+    if (stderr.includes("FLAGRIDGE_JIRA_TOKEN=")) fail("runtime stderr leaked token");
     negotiated.modern.runtime = modern.protocolVersion;
     startupMs.runtime = modern.startupMs;
   } finally {
@@ -115,8 +115,8 @@ try {
       fail(`runtime legacy initialize failed era=${legacy.era} protocol=${legacy.protocolVersion}`);
     }
     const { tools, envelope } = await listAndDoctor(legacy, unpack);
-    if (!tools.some((t) => t.name === "praxis_doctor")) {
-      fail("runtime legacy tools/list missing praxis_doctor");
+    if (!tools.some((t) => t.name === "flagridge_doctor")) {
+      fail("runtime legacy tools/list missing flagridge_doctor");
     }
     if (!envelope?.ok) fail("runtime legacy doctor failed");
     negotiated.legacy.runtime = legacy.protocolVersion;

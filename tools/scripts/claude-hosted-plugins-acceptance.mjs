@@ -26,7 +26,7 @@ if ((check.status ?? 1) !== 0) fail(check.stderr || check.stdout);
 const binFixture = writeZip(
   [
     { name: ".claude-plugin/plugin.json", data: Buffer.from('{"name":"bad"}\n') },
-    { name: "bin/praxis", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
+    { name: "bin/flagridge", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
   ],
   { enforcePolicy: true },
 );

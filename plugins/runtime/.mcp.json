@@ -1,8 +1,8 @@
 {
-  "praxis-runtime": {
+  "flagridge-runtime": {
     "command": "node",
     "args": [
-      "${CLAUDE_PLUGIN_ROOT}/server/praxis-mcp.cjs",
+      "${CLAUDE_PLUGIN_ROOT}/server/flagridge-mcp.cjs",
       "--role",
       "runtime"
     ]

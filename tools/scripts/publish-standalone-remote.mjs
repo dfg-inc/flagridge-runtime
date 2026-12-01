@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exportStandalone, praxisVersion } from "./export-standalone.mjs";
+import { exportStandalone, flagridgeVersion } from "./export-standalone.mjs";
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
@@ -31,7 +31,7 @@ if (!dryRun) {
   process.exit(2);
 }
 
-const dir = mkdtempSync(join(tmpdir(), `praxis-publish-${component}-`));
+const dir = mkdtempSync(join(tmpdir(), `flagridge-publish-${component}-`));
 try {
   const { dest, manifest } = exportStandalone(component, dir);
   const checks = {
@@ -41,7 +41,7 @@ try {
     package: existsSync(join(dest, "package.json")),
     ci: existsSync(join(dest, ".github/workflows/ci.yml")),
     publication: existsSync(join(dest, "PUBLICATION.md")),
-    manifest: existsSync(join(dest, "praxis-standalone-manifest.json")),
+    manifest: existsSync(join(dest, "flagridge-standalone-manifest.json")),
   };
   const pkg = JSON.parse(readFileSync(join(dest, "package.json"), "utf8"));
   const ok = Object.values(checks).every(Boolean);
@@ -52,11 +52,11 @@ try {
         dryRun: true,
         wouldPush: false,
         component,
-        canonicalName: `praxis-${component}`,
-        version: praxisVersion(),
+        canonicalName: `flagridge-${component}`,
+        version: flagridgeVersion(),
         packageName: pkg.name,
         sourceCommit: manifest.sourceCommit,
-        nextAction: `Create empty remote repository praxis-${component} with explicit permission, then git push the exported tree`,
+        nextAction: `Create empty remote repository flagridge-${component} with explicit permission, then git push the exported tree`,
         checks,
       },
       null,

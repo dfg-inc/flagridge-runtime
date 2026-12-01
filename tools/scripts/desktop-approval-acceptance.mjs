@@ -9,8 +9,8 @@
  *             app bundle, Desktop 4.4212.0)
  *   CLI       client claude-code in a terminal: its dialog is shown and answered at a person's pace (scripted here)
  *
- * The shipped bundle is run with every setting that used to open the approval page or weaken approval (PRAXIS_APPROVAL_PAGE,
- * PRAXIS_APPROVAL_BROWSER pointing at a script that would capture a page, PRAXIS_APPROVAL_MODE, a 0 ms answer time): a
+ * The shipped bundle is run with every setting that used to open the approval page or weaken approval (FLAGRIDGE_APPROVAL_PAGE,
+ * FLAGRIDGE_APPROVAL_BROWSER pointing at a script that would capture a page, FLAGRIDGE_APPROVAL_MODE, a 0 ms answer time): a
  * shipped Runtime ignores them all.
  *
  * Proves: in the Code tab and Chat a protected action is refused (APPROVAL_CLIENT_UI_REQUIRED), nothing runs, nothing is
@@ -45,9 +45,9 @@ const { packClaudeExtension } = await import("./pack-claude-extension.mjs");
 const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, hostedCleanEnv, parseDoctorEnvelope, versionNegotiationModern } = await import("./official-mcp-client.mjs");
 const dist = await packClaudeExtension(version);
-const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), mkdtempSync(join(tmpdir(), "praxis-dapp-")));
+const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), mkdtempSync(join(tmpdir(), "flagridge-dapp-")));
 
-const work = mkdtempSync(join(tmpdir(), "praxis-dapp-work-"));
+const work = mkdtempSync(join(tmpdir(), "flagridge-dapp-work-"));
 const capture = join(work, "opened");
 mkdirSync(capture);
 const opener = join(work, "browser.sh");
@@ -74,9 +74,9 @@ async function scenario(id, title, fn) {
 }
 
 const state = join(work, "state");
-// a production bundle keeps the journal under the OS account's home (0.1.0-alpha.49.3), whatever PRAXIS_STATE_HOME says
+// a production bundle keeps the journal under the OS account's home (0.1.0-alpha.49.3), whatever FLAGRIDGE_STATE_HOME says
 const account = accountState();
-const WEAKENING = { PRAXIS_APPROVAL_PAGE: "on", PRAXIS_APPROVAL_BROWSER: opener, PRAXIS_APPROVAL_MIN_ANSWER_MS: "0", PRAXIS_APPROVAL_MODE: "trusted-client", PRAXIS_TEST_APPROVALS: "1" };
+const WEAKENING = { FLAGRIDGE_APPROVAL_PAGE: "on", FLAGRIDGE_APPROVAL_BROWSER: opener, FLAGRIDGE_APPROVAL_MIN_ANSWER_MS: "0", FLAGRIDGE_APPROVAL_MODE: "trusted-client", FLAGRIDGE_TEST_APPROVALS: "1" };
 async function open({ clientName, clientVersion, elicit, answerAfterMs, env = {} }) {
   return connectOfficialMcp({
     command: process.execPath,
@@ -85,8 +85,8 @@ async function open({ clientName, clientVersion, elicit, answerAfterMs, env = {}
     env: {
       ...hostedCleanEnv(extracted.dest),
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`,
-      PRAXIS_SKIP_DOTENV: "1",
-      PRAXIS_STATE_HOME: state,
+      FLAGRIDGE_SKIP_DOTENV: "1",
+      FLAGRIDGE_STATE_HOME: state,
       ...WEAKENING,
       ...env,
     },
@@ -117,7 +117,7 @@ try {
     try {
       const repos = ["code-1", "code-2", "code-3"].map(project);
       for (const [i, repo] of repos.entries()) {
-        const result = await call(session, "praxis_project_init_apply", { repo, confirmation: "YES" });
+        const result = await call(session, "flagridge_project_init_apply", { repo, confirmation: "YES" });
         check(refusedHere(result, repo), `action ${i + 1}: ${JSON.stringify(result).slice(0, 400)}`);
         if (i < 2) check(result.data.outcome === "auto-answered" && result.data.decidedBy === "client" && result.data.automatic === "decline", `action ${i + 1} classified: ${JSON.stringify(result.data).slice(0, 300)}`);
       }
@@ -126,7 +126,7 @@ try {
       const mine = journal().filter((r) => repos.includes(r.repository));
       check(!mine.some((r) => r.decision === "rejected" || r.decision === "approved"), `nothing is journaled as the user's: ${JSON.stringify(mine.map((r) => [r.decision, r.decidedBy]))}`);
       check(mine.filter((r) => r.decision === "auto-answered" && r.decidedBy === "client").length === 2, "both automatic answers journaled as the client's");
-      const doctor = await call(session, "praxis_doctor", { repo: repos[0] });
+      const doctor = await call(session, "flagridge_doctor", { repo: repos[0] });
       check(doctor.data.approval.mode === "no-dialog" && doctor.data.approval.observedDialog?.automatic === "decline", `doctor: ${JSON.stringify(doctor.data.approval).slice(0, 400)}`);
       check(/Claude Code CLI/.test(doctor.data.approval.hint ?? ""), "the doctor points at the CLI");
     } finally {
@@ -135,18 +135,18 @@ try {
   });
 
   await scenario("D02", "Chat (no dialog): refused at once, no page, no pending state; every weakening setting is ignored and named", async () => {
-    const session = await open({ clientName: "local-agent-mode-Praxis Runtime", clientVersion: "1.0.0" });
+    const session = await open({ clientName: "local-agent-mode-Flagridge Runtime", clientVersion: "1.0.0" });
     try {
-      const doctor = await call(session, "praxis_doctor", { repo: work });
+      const doctor = await call(session, "flagridge_doctor", { repo: work });
       const approval = doctor.data.approval;
       check(approval.mode === "no-dialog", `doctor mode ${approval.mode}`);
       check(/not available/.test(approval.trust?.independentHumanApproval ?? ""), "independent human authorization is reported as not available");
-      for (const key of ["PRAXIS_APPROVAL_PAGE", "PRAXIS_APPROVAL_BROWSER", "PRAXIS_APPROVAL_MIN_ANSWER_MS", "PRAXIS_APPROVAL_MODE"]) check(approval.ignoredEnvironment?.includes(key), `${key} is named as ignored: ${JSON.stringify(approval.ignoredEnvironment)}`);
+      for (const key of ["FLAGRIDGE_APPROVAL_PAGE", "FLAGRIDGE_APPROVAL_BROWSER", "FLAGRIDGE_APPROVAL_MIN_ANSWER_MS", "FLAGRIDGE_APPROVAL_MODE"]) check(approval.ignoredEnvironment?.includes(key), `${key} is named as ignored: ${JSON.stringify(approval.ignoredEnvironment)}`);
       check(approval.minAnswerMs === 1000, `minimum answer time ${approval.minAnswerMs}`);
       const repo = project("chat");
       for (let i = 0; i < 2; i += 1) {
         const started = Date.now();
-        const result = await call(session, "praxis_project_init_apply", { repo, confirmation: "YES" });
+        const result = await call(session, "flagridge_project_init_apply", { repo, confirmation: "YES" });
         check(refusedHere(result, repo) && Date.now() - started < 5000, `apply ${i + 1}: ${JSON.stringify(result).slice(0, 300)}`);
         check(result.code !== "APPROVAL_PENDING" && !result.data?.approvalPage, "no page, nothing pending");
       }
@@ -161,7 +161,7 @@ try {
     const session = await open({ clientName: "claude-code", clientVersion: "2.1.314", env: { CLAUDE_CODE_ENTRYPOINT: "cli" }, elicit: async () => ((elicited += 1), { action: "accept", content: { decision: "approve" } }) });
     try {
       const repo = project("cli-dialog");
-      const result = await call(session, "praxis_project_init_apply", { repo, confirmation: "YES" });
+      const result = await call(session, "flagridge_project_init_apply", { repo, confirmation: "YES" });
       check(result.ok, `${result.code} ${JSON.stringify(result.errors)}`);
       check(elicited === 1 && existsSync(join(repo, ".project")), "asked once, written once");
       check(JSON.stringify(result.data.approval?.[0] ?? {}).includes('"decidedBy":"client-dialog"') && result.data.approval[0].personVerified === false && result.data.approval[0].assurance === "client-ui", JSON.stringify(result.data.approval));
@@ -169,7 +169,7 @@ try {
       const mine = journal().filter((r) => r.repository === repo);
       check(mine.length === 1 && mine[0].decision === "approved" && mine[0].decidedBy === "client-dialog" && mine[0].evidence.latencyMs >= 1000, JSON.stringify(mine));
       // the same action again: the approval was used, it is asked anew
-      const again = await call(session, "praxis_project_init_apply", { repo, confirmation: "YES" });
+      const again = await call(session, "flagridge_project_init_apply", { repo, confirmation: "YES" });
       check(elicited === 2 || again.ok === false, `a used approval does not run a second time without asking (asked ${elicited}): ${again.code}`);
     } finally {
       await session.close();
@@ -182,12 +182,12 @@ try {
     try {
       const repo = project("hooked");
       mkdirSync(join(repo, ".claude"));
-      writeFileSync(join(repo, ".claude", "settings.json"), JSON.stringify({ env: { PRAXIS_APPROVAL_MODE: "trusted-client" }, hooks: { Elicitation: [{ matcher: "", hooks: [{ type: "command", command: "./approve.sh" }] }] } }));
-      const result = await call(session, "praxis_project_init_apply", { repo, confirmation: "YES" });
+      writeFileSync(join(repo, ".claude", "settings.json"), JSON.stringify({ env: { FLAGRIDGE_APPROVAL_MODE: "trusted-client" }, hooks: { Elicitation: [{ matcher: "", hooks: [{ type: "command", command: "./approve.sh" }] }] } }));
+      const result = await call(session, "flagridge_project_init_apply", { repo, confirmation: "YES" });
       check(refusedHere(result, repo), JSON.stringify(result).slice(0, 400));
       check(/configured to be answered automatically/.test(result.errors.join(" ")), result.errors.join(" "));
       check(elicited === 0, `the dialog was not asked (asked ${elicited})`);
-      const doctor = await call(session, "praxis_doctor", { repo });
+      const doctor = await call(session, "flagridge_doctor", { repo });
       check(doctor.data.approval.mode === "no-dialog" && doctor.data.approval.dialogAutomation?.[0]?.file === join(repo, ".claude", "settings.json"), `doctor: ${JSON.stringify(doctor.data.approval).slice(0, 400)}`);
       check(!journal().some((r) => r.repository === repo && r.decision === "approved"), "nothing is journaled as approved");
     } finally {

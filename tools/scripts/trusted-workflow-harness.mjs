@@ -1,5 +1,5 @@
 /**
- * Local test harness for acceptance scripts that drive praxis_workflow_* through the MCP tools.
+ * Local test harness for acceptance scripts that drive flagridge_workflow_* through the MCP tools.
  *
  * What it is: the user's answer is played by a scripted client dialog (the same UserApprovalChannel the MCP server
  * builds from a client's elicitation) that approves every request it is shown, in a throwaway repository. It keeps a
@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
 // a scripted acceptance never opens a tab in the developer's browser (desktop-approval-acceptance covers the page)
-process.env.PRAXIS_APPROVAL_PAGE ??= "off";
+process.env.FLAGRIDGE_APPROVAL_PAGE ??= "off";
 
 export const HARNESS_NOTICE = {
   approvals: "a scripted client dialog approves every request it is shown (test harness; no person is involved)",
@@ -40,7 +40,7 @@ export function createWorkflowHarness({ callTool, repo, version, role = "runtime
   function approveServiceFix() {}
 
   async function preview(command, extra = {}) {
-    const result = await callTool("praxis_workflow_preview", { repo, command: JSON.stringify(command), ...extra }, context);
+    const result = await callTool("flagridge_workflow_preview", { repo, command: JSON.stringify(command), ...extra }, context);
     if (!result.ok) throw new Error(`preview ${command.action} ${JSON.stringify(result)}`);
     if (!result.data?.fingerprint) throw new Error(`preview ${command.action} missing fingerprint`);
     return result.data.fingerprint;
@@ -48,7 +48,7 @@ export function createWorkflowHarness({ callTool, repo, version, role = "runtime
 
   function applyWith(command, fingerprint, extra = {}) {
     return callTool(
-      "praxis_workflow_apply",
+      "flagridge_workflow_apply",
       { repo, command: JSON.stringify(command), previewFingerprint: fingerprint, confirmation: "YES", ...extra },
       context,
     );
@@ -67,7 +67,7 @@ export function createWorkflowHarness({ callTool, repo, version, role = "runtime
    * machine path); it is resolved here exactly as the store resolves it on load.
    */
   function state(workItemId) {
-    const dir = join(repo, ".praxis", "workflow");
+    const dir = join(repo, ".flagridge", "workflow");
     const index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
     const persisted = JSON.parse(readFileSync(join(dir, "items", `${workItemId ?? index.current}.json`), "utf8"));
     return {
@@ -82,7 +82,7 @@ export function createWorkflowHarness({ callTool, repo, version, role = "runtime
   async function confirmStory(storyId) {
     const story = state().stories.find((item) => item.id === storyId && item.status !== "superseded");
     if (!story) throw new Error(`story ${storyId} not found`);
-    const { storyContentFingerprint } = await import("@praxis/contracts");
+    const { storyContentFingerprint } = await import("@flagridge/contracts");
     return apply({ action: "confirm-story", id: story.id, revision: story.revision, contentFingerprint: storyContentFingerprint(story) });
   }
 
@@ -90,7 +90,7 @@ export function createWorkflowHarness({ callTool, repo, version, role = "runtime
   async function confirmDecision(decisionId) {
     const decision = state().decisions.find((item) => item.id === decisionId);
     if (!decision) throw new Error(`decision ${decisionId} not found`);
-    const { decisionContentFingerprint } = await import("@praxis/contracts");
+    const { decisionContentFingerprint } = await import("@flagridge/contracts");
     return apply({ action: "confirm-decision", id: decision.id, revision: decision.revision, contentFingerprint: decisionContentFingerprint(decision) });
   }
 

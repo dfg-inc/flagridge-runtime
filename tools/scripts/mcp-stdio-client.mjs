@@ -50,7 +50,7 @@ export function spawnMcpServer({ command, args, cwd, env, timeoutMs = 20000 }) {
     cwd,
     // a scripted client never lets the Runtime reach the developer's browser (test-browser.mjs)
     env: (() => {
-      const merged = { PRAXIS_APPROVAL_PAGE: "off", PRAXIS_APPROVAL_MIN_ANSWER_MS: "0", ...(env ?? process.env) };
+      const merged = { FLAGRIDGE_APPROVAL_PAGE: "off", FLAGRIDGE_APPROVAL_MIN_ANSWER_MS: "0", ...(env ?? process.env) };
       return { ...merged, PATH: withTestBrowser(merged.PATH) };
     })(),
     stdio: ["pipe", "pipe", "pipe"],
@@ -131,7 +131,7 @@ export async function mcpInitializeAndList(client, versionHint) {
   const init = await client.request("initialize", {
     protocolVersion: "2024-11-05",
     capabilities: {},
-    clientInfo: { name: "praxis-hosted-acceptance", version: versionHint || "0.0.0" },
+    clientInfo: { name: "flagridge-hosted-acceptance", version: versionHint || "0.0.0" },
   });
   if (init.error) throw new Error(`initialize failed: ${JSON.stringify(init.error)}`);
   client.notify("notifications/initialized", {});

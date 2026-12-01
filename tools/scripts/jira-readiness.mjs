@@ -13,16 +13,16 @@ function fail(msg) {
   process.exit(1);
 }
 
-const tests = spawnSync("npm", ["test", "-w", "@praxis/jira"], {
+const tests = spawnSync("npm", ["test", "-w", "@flagridge/jira"], {
   cwd: root,
   encoding: "utf8",
 });
 if ((tests.status ?? 1) !== 0) fail(`jira tests:\n${tests.stderr || tests.stdout}`);
 
 const liveEnv = Boolean(
-  process.env.PRAXIS_JIRA_BASE_URL &&
-    process.env.PRAXIS_JIRA_TOKEN &&
-    process.env.PRAXIS_JIRA_PROJECT_KEY,
+  process.env.FLAGRIDGE_JIRA_BASE_URL &&
+    process.env.FLAGRIDGE_JIRA_TOKEN &&
+    process.env.FLAGRIDGE_JIRA_PROJECT_KEY,
 );
 
 console.log(

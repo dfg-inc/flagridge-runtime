@@ -1,5 +1,5 @@
 /**
- * Shared SemVer helpers for one Praxis repository.
+ * Shared SemVer helpers for one Flagridge repository.
  * ecosystem.json records this repository's version. The six repositories
  * release independently; sibling versions are not required to match.
  * Root package.json in this checkout must match ecosystem.json in this checkout.
@@ -24,21 +24,21 @@ export const SEMVER_RE =
  * Internal monorepo deps must use a range that always matches the local
  * workspace package. npm does not support the `workspace:` protocol
  * (EUNSUPPORTEDPROTOCOL); `"*"` is the npm-workspaces convention so
- * `npm ci` links local `@praxis/*` packages and never hits the public registry.
+ * `npm ci` links local `@flagridge/*` packages and never hits the public registry.
  */
 export const INTERNAL_WORKSPACE_RANGE = "*";
 
-/** Known Praxis repositories. Not a monorepo, and not one shared version. */
+/** Known Flagridge repositories. Not a monorepo, and not one shared version. */
 export const ECOSYSTEM_REPOS = [
-  "praxis-core",
-  "praxis-runtime",
-  "praxis-ba",
-  "praxis-architect",
-  "praxis-developer",
-  "praxis-quality",
+  "flagridge-core",
+  "flagridge-runtime",
+  "flagridge-ba",
+  "flagridge-architect",
+  "flagridge-developer",
+  "flagridge-quality",
 ];
 
-/** A Praxis alpha version, with an optional patch number: 0.1.0-alpha.49 and 0.1.0-alpha.49.1 (never read as alpha.49). */
+/** A Flagridge alpha version, with an optional patch number: 0.1.0-alpha.49 and 0.1.0-alpha.49.1 (never read as alpha.49). */
 const ALPHA_VERSION_SOURCE = String.raw`0\.1\.0-alpha\.\d+(?:\.\d+)*`;
 const ALPHA_VERSION_RE = new RegExp(ALPHA_VERSION_SOURCE);
 const alphaVersionsRe = () => new RegExp(ALPHA_VERSION_SOURCE, "g");
@@ -219,7 +219,7 @@ export function rewriteVendorPinVersions(data, vendorVersion) {
     if (!deps || typeof deps !== "object") continue;
     for (const [name, range] of Object.entries(deps)) {
       if (typeof range !== "string" || !range.startsWith("file:")) continue;
-      if (!name.startsWith("@praxis/")) continue;
+      if (!name.startsWith("@flagridge/")) continue;
       if (!ALPHA_VERSION_RE.test(range)) continue;
       const next = range.replace(alphaVersionsRe(), vendorVersion);
       if (next !== range) {
@@ -244,14 +244,14 @@ export function applyVersionToFile(root, relPath, version) {
 
 /**
  * Map of local workspace package names → { path, version }.
- * Only `@praxis/*` packages are treated as internal workspace packages.
+ * Only `@flagridge/*` packages are treated as internal workspace packages.
  */
 export function discoverWorkspacePackages(root) {
   const packages = new Map();
   for (const rel of discoverVersionFiles(root)) {
     if (!rel.endsWith("package.json")) continue;
     const data = readJson(join(root, rel));
-    if (typeof data.name === "string" && data.name.startsWith("@praxis/")) {
+    if (typeof data.name === "string" && data.name.startsWith("@flagridge/")) {
       packages.set(data.name, { path: rel, version: data.version ?? null });
     }
   }
@@ -303,7 +303,7 @@ export function applyInternalWorkspaceDeps(
 }
 
 /**
- * Rewrite every dependency on a local `@praxis/*` workspace package to
+ * Rewrite every dependency on a local `@flagridge/*` workspace package to
  * {@link INTERNAL_WORKSPACE_RANGE} (`*`).
  */
 export function syncInternalWorkspaceDeps(
@@ -364,7 +364,7 @@ export function syncAllVersions(root, version, { dryRun = false } = {}) {
 
 /**
  * Consistency report: every version-bearing field must equal expected (root by default),
- * and every internal `@praxis/*` dependency must use the workspace protocol.
+ * and every internal `@flagridge/*` dependency must use the workspace protocol.
  */
 export function checkVersionConsistency(root, expectedVersion) {
   const rootPkg = readJson(join(root, "package.json"));
@@ -463,7 +463,7 @@ export function checkVendorAndPins(root, productVersion) {
       if (!deps) continue;
       for (const [name, range] of Object.entries(deps)) {
         if (typeof range !== "string" || !range.startsWith("file:")) continue;
-        if (!name.startsWith("@praxis/")) continue;
+        if (!name.startsWith("@flagridge/")) continue;
         const found = alphaVersionsIn(range);
         if (found.length !== 1) {
           pushMismatch(mismatches, rel, `${name}@${range}`, "one file: version", "vendor-pin");
@@ -514,7 +514,7 @@ export function checkVendorAndPins(root, productVersion) {
     }
     for (const pkgName of manifest?.packages ?? []) {
       if (typeof pkgName !== "string" || !vendorVersion) continue;
-      const file = `praxis-${pkgName.replace(/^@praxis\//, "")}-${vendorVersion}.tgz`;
+      const file = `flagridge-${pkgName.replace(/^@flagridge\//, "")}-${vendorVersion}.tgz`;
       if (!tarballs.includes(file)) {
         pushMismatch(mismatches, "vendor/manifest.json", pkgName, file, "missing-vendor-tarball");
       }
@@ -569,7 +569,7 @@ function readZipEntry(buf, wanted) {
 
 export function checkCommittedArtifacts(root, expected) {
   const mismatches = [];
-  const mcpb = join(root, "claude-extensions", "praxis-runtime.mcpb");
+  const mcpb = join(root, "claude-extensions", "flagridge-runtime.mcpb");
   const mcpbMeta = join(root, "claude-extensions", "manifest.json");
   if (existsSync(mcpb) && existsSync(mcpbMeta)) {
     const buf = readFileSync(mcpb);
@@ -583,11 +583,11 @@ export function checkCommittedArtifacts(root, expected) {
     }
     const inner = readZipEntry(buf, "manifest.json");
     if (!inner) {
-      pushMismatch(mismatches, "claude-extensions/praxis-runtime.mcpb", "missing manifest.json", expected, "artifact");
+      pushMismatch(mismatches, "claude-extensions/flagridge-runtime.mcpb", "missing manifest.json", expected, "artifact");
     } else {
       const version = JSON.parse(inner.toString("utf8")).version;
       if (version !== expected) {
-        pushMismatch(mismatches, "claude-extensions/praxis-runtime.mcpb", version, expected, "artifact-version");
+        pushMismatch(mismatches, "claude-extensions/flagridge-runtime.mcpb", version, expected, "artifact-version");
       }
     }
   }

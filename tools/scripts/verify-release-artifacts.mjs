@@ -46,7 +46,7 @@ function fail(msg) {
 function run(cmd, cwd, opts = {}) {
   const { isolateWorkspaces = false, env: envOverride, ...rest } = opts;
   const env = { ...process.env, ...(envOverride ?? {}) };
-  // External pack/install only: avoid resolving against the Praxis monorepo.
+  // External pack/install only: avoid resolving against the Flagridge monorepo.
   // Never set this when invoking in-repo scripts that use `npm -w` (e.g. release:mirror).
   if (isolateWorkspaces) {
     env.npm_config_workspaces = "false";
@@ -90,7 +90,7 @@ function ensureArtifacts() {
 function externalPackDir(pluginId) {
   // Copy artifact outside the monorepo so npm packlist does not apply root
   // .gitignore rules (e.g. ignoring dist/).
-  const base = mkdtempSync(join(tmpdir(), `praxis-pack-${pluginId}-`));
+  const base = mkdtempSync(join(tmpdir(), `flagridge-pack-${pluginId}-`));
   const src = join(mirror, "plugins", pluginId);
   const dest = join(base, pluginId);
   cpSync(src, dest, { recursive: true });
@@ -137,7 +137,7 @@ function assertPackContains(pluginId, files) {
 function smokePlugin(pluginId, installDir) {
   const results = [];
   if (pluginId === "ba") {
-    const cli = run("node ./bin/praxis-ba.cjs", installDir);
+    const cli = run("node ./bin/flagridge-ba.cjs", installDir);
     // Expect usage error without --repo, but binary must execute.
     const ran =
       cli.stdout.includes("VERIFY-FAIL") ||
@@ -145,7 +145,7 @@ function smokePlugin(pluginId, installDir) {
       cli.stdout.includes("--repo") ||
       cli.stderr.includes("--repo");
     results.push({
-      name: "praxis-ba.cjs executes",
+      name: "flagridge-ba.cjs executes",
       ok: ran,
       detail: (cli.stdout + cli.stderr).slice(0, 400),
     });
@@ -256,9 +256,9 @@ function installAndSmoke(pluginId) {
     const tgz = readdirSync(dest).find((f) => f.endsWith(".tgz"));
     if (!tgz) fail(`${pluginId}: no tarball produced`);
 
-    const consumer = mkdtempSync(join(tmpdir(), `praxis-consumer-${pluginId}-`));
+    const consumer = mkdtempSync(join(tmpdir(), `flagridge-consumer-${pluginId}-`));
     writeJsonSafe(join(consumer, "package.json"), {
-      name: `praxis-consumer-${pluginId}`,
+      name: `flagridge-consumer-${pluginId}`,
       private: true,
       type: "module",
     });
@@ -269,7 +269,7 @@ function installAndSmoke(pluginId) {
       fail(`${pluginId}: npm install into external consumer failed:\n${install.stderr}`);
     }
 
-    // Prefer the installed package path under node_modules/@praxis/<name>
+    // Prefer the installed package path under node_modules/@flagridge/<name>
     const pkg = readJson(join(dest, "package.json"));
     const installed = join(consumer, "node_modules", ...pkg.name.split("/"));
     if (!existsSync(installed)) {
@@ -326,12 +326,12 @@ function main() {
       fail(`${id}: package refs missing: ${missingRefs.join(", ")}`);
     }
     if (pkg.dependencies) {
-      const praxisDeps = Object.keys(pkg.dependencies).filter((n) =>
-        n.startsWith("@praxis/"),
+      const flagridgeDeps = Object.keys(pkg.dependencies).filter((n) =>
+        n.startsWith("@flagridge/"),
       );
-      if (praxisDeps.length) {
+      if (flagridgeDeps.length) {
         fail(
-          `${id}: staged package still depends on ${praxisDeps.join(", ")} — must be bundled`,
+          `${id}: staged package still depends on ${flagridgeDeps.join(", ")} — must be bundled`,
         );
       }
     }

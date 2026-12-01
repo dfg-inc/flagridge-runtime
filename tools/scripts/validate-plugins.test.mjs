@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function makePlugin(files) {
-  const dir = mkdtempSync(join(tmpdir(), "praxis-plugin-validate-"));
+  const dir = mkdtempSync(join(tmpdir(), "flagridge-plugin-validate-"));
   tempDirs.push(dir);
   for (const [rel, content] of Object.entries(files)) {
     const abs = join(dir, rel);
@@ -89,7 +89,7 @@ describe("validatePluginsRoot against monorepo plugins/", () => {
     expect(existsSync(root), `plugins directory not found at ${root}`).toBe(true);
     const r = validatePluginsRoot(root);
     expect(r.ok, r.errors.join("\n")).toBe(true);
-    // Split repos host few plugins (praxis-runtime: only `runtime`); require each one to be validated.
+    // Split repos host few plugins (flagridge-runtime: only `runtime`); require each one to be validated.
     expect(r.plugins.length).toBeGreaterThan(0);
     for (const p of r.plugins) expect(p.checked, p.id).toBeGreaterThan(0);
   });

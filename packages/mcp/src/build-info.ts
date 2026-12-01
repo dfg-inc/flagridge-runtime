@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { toolsForRole, type PraxisRole } from "./catalog.js";
+import { toolsForRole, type FlagridgeRole } from "./catalog.js";
 
 export type BuildInfo = {
   version: string;
   /** Digest of the inputs this bundle was built from; null when running from source. */
   sourceDigest: string | null;
-  /** praxis-core commit the vendored Core was packed from. */
+  /** flagridge-core commit the vendored Core was packed from. */
   coreBaseline: string | null;
   /** sha256 of the bundle file that is running; null when not running from a single bundle file. */
   bundleSha256: string | null;
@@ -20,7 +20,7 @@ export type BuildInfo = {
 export function runtimeBuildInfo(version: string): BuildInfo {
   let embedded: { sourceDigest?: string; coreBaseline?: string | null } | null = null;
   try {
-    const raw = process.env.PRAXIS_BUILD_INFO;
+    const raw = process.env.FLAGRIDGE_BUILD_INFO;
     if (raw) embedded = JSON.parse(raw);
   } catch {
     embedded = null;
@@ -43,7 +43,7 @@ export function runtimeBuildInfo(version: string): BuildInfo {
     bundleSha256,
     bundlePath,
     origin: embedded ? "bundle" : "source",
-    kind: process.env.PRAXIS_BUNDLE_KIND || "source",
+    kind: process.env.FLAGRIDGE_BUNDLE_KIND || "source",
   };
 }
 
@@ -52,7 +52,7 @@ export function runtimeBuildInfo(version: string): BuildInfo {
  * or digest than the server reports is running from a stale tool registry (a session that started before the
  * extension was updated) or from another build: the fix is a new session or the right bundle, not a new version.
  */
-export function toolOrigin(role: PraxisRole): { role: string; count: number; digest: string; names: string[] } {
+export function toolOrigin(role: FlagridgeRole): { role: string; count: number; digest: string; names: string[] } {
   const names = toolsForRole(role).map((tool) => tool.name).sort();
   return { role, count: names.length, digest: createHash("sha256").update(names.join("\n")).digest("hex"), names };
 }

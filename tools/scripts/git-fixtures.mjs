@@ -8,10 +8,10 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createMockGithubFetch } from "@praxis/vcs";
+import { createMockGithubFetch } from "@flagridge/vcs";
 
 export const WP = "WP-20260914-002";
-export const SSH = "git@github.com:hisagedru/praxis-acceptance-test.git";
+export const SSH = "git@github.com:hisagedru/flagridge-acceptance-test.git";
 
 function fail(msg) {
   throw new Error(`git fixture: ${msg}`);
@@ -83,7 +83,7 @@ test('reset() returns 0', () => {
 `.replace("import { increment, decrement } from './counter.js';", "import { increment, decrement, reset } from './counter.js';");
 
 export const PACKAGE_JSON = `{
-  "name": "praxis-test",
+  "name": "flagridge-test",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -93,7 +93,7 @@ export const PACKAGE_JSON = `{
 `;
 
 export function emptyBare() {
-  const bare = mkdtempSync(join(tmpdir(), "praxis-e2e-bare-"));
+  const bare = mkdtempSync(join(tmpdir(), "flagridge-e2e-bare-"));
   git(bare, ["init", "--bare"]);
   return bare;
 }
@@ -112,15 +112,15 @@ export function writeFile(repo, rel, body) {
 }
 
 export function buildConsumerLikeFixture() {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-e2e-cons-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-e2e-cons-"));
   git(repo, ["init", "-b", "master"]);
   git(repo, ["config", "user.name", "Dev"]);
   git(repo, ["config", "user.email", "dev@example.com"]);
   writeFile(repo, "package.json", PACKAGE_JSON);
-  writeFile(repo, "README.md", "# praxis-test fixture\n");
+  writeFile(repo, "README.md", "# flagridge-test fixture\n");
   writeFile(repo, "src/counter.js", BASELINE_COUNTER);
   writeFile(repo, "src/counter.test.js", BASELINE_TEST);
-  writeFile(repo, ".gitignore", "node_modules/\n.praxis-quality/\n.praxis-git/\n");
+  writeFile(repo, ".gitignore", "node_modules/\n.flagridge-quality/\n.flagridge-git/\n");
   git(repo, ["add", "package.json", "README.md", "src/counter.js", "src/counter.test.js", ".gitignore"]);
   git(repo, ["commit", "-m", "chore: scaffold counter library"]);
 
@@ -144,12 +144,12 @@ export function buildConsumerLikeFixture() {
   writeFile(repo, "src/counter.js", FEATURE_COUNTER);
   writeFile(repo, "src/counter.test.js", FEATURE_TEST);
   writeFile(repo, "package.json", PACKAGE_JSON.replace('"version": "1.0.0"', '"version": "1.0.0-dirty"'));
-  writeFile(repo, "package-lock.json", `{ "name": "praxis-test", "lockfileVersion": 3, "packages": {} }\n`);
+  writeFile(repo, "package-lock.json", `{ "name": "flagridge-test", "lockfileVersion": 3, "packages": {} }\n`);
   writeFile(repo, ".npmrc", "registry=https://registry.npmjs.org/\n");
   writeFile(repo, ".project", "stack:\n  - node\nquality:\n  test: npm test\n");
-  writeFile(repo, ".praxis-jira/dummy.json", "{}\n");
-  writeFile(repo, ".praxis-quality/quality.sqlite", "not-a-db\n");
-  writeFile(repo, ".praxis-local-tgz/note.txt", "runtime artifact\n");
+  writeFile(repo, ".flagridge-jira/dummy.json", "{}\n");
+  writeFile(repo, ".flagridge-quality/quality.sqlite", "not-a-db\n");
+  writeFile(repo, ".flagridge-local-tgz/note.txt", "runtime artifact\n");
   writeFile(repo, "design/notes.md", "do not commit\n");
   writeFile(repo, "work-packages/WP-20260914-002.md", "ba artifact\n");
   mkdirSync(join(repo, "design", WP, "qa"), { recursive: true });

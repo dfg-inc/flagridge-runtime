@@ -105,9 +105,9 @@ function errorPayload(err: unknown): {
 }
 
 /**
- * The service answers the Praxis Runtime on this computer only. A web page the person visits can send requests to
+ * The service answers the Flagridge Runtime on this computer only. A web page the person visits can send requests to
  * 127.0.0.1 (a form post, a no-cors fetch) or reach it through a name it controls (DNS rebinding): a browser always sends
- * Origin on such requests and the Host is the page's name, so both are refused. Praxis's own client sends neither.
+ * Origin on such requests and the Host is the page's name, so both are refused. Flagridge's own client sends neither.
  */
 function fromThisComputer(req: IncomingMessage): boolean {
   if (req.headers.origin !== undefined || req.headers["sec-fetch-site"] !== undefined) return false;
@@ -120,7 +120,7 @@ export function createQualityApp(store: QualityStore) {
     void (async () => {
       try {
         if (!fromThisComputer(req)) {
-          sendJson(res, 403, { error: "forbidden", message: "the Quality service answers the Praxis Runtime on this computer only" });
+          sendJson(res, 403, { error: "forbidden", message: "the Quality service answers the Flagridge Runtime on this computer only" });
           return;
         }
         const url = new URL(req.url ?? "/", "http://localhost");
@@ -129,10 +129,10 @@ export function createQualityApp(store: QualityStore) {
           sendJson(res, 200, {
             ok: true,
             service: "quality-service",
-            allowedRoot: process.env.PRAXIS_QUALITY_ALLOWED_ROOT ?? null,
-            db: process.env.PRAXIS_QUALITY_DB ?? null,
+            allowedRoot: process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT ?? null,
+            db: process.env.FLAGRIDGE_QUALITY_DB ?? null,
             pid: process.pid,
-            port: Number(process.env.PRAXIS_QUALITY_PORT ?? process.env.PORT ?? 8787),
+            port: Number(process.env.FLAGRIDGE_QUALITY_PORT ?? process.env.PORT ?? 8787),
             sqliteEngine: store.engineName,
           });
           return;
@@ -469,16 +469,16 @@ export function startServer(opts: {
 }): ReturnType<typeof createServer> {
   const port =
     opts.port ??
-    Number(process.env.PRAXIS_QUALITY_PORT ?? process.env.PORT ?? 8787);
-  const host = opts.host ?? process.env.PRAXIS_QUALITY_HOST ?? "127.0.0.1";
+    Number(process.env.FLAGRIDGE_QUALITY_PORT ?? process.env.PORT ?? 8787);
+  const host = opts.host ?? process.env.FLAGRIDGE_QUALITY_HOST ?? "127.0.0.1";
   const server = createQualityApp(opts.store);
   server.on("error", (err) => {
-    console.error(`[praxis-quality] listen failed: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`[flagridge-quality] listen failed: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });
   server.listen(port, host, () => {
-    console.error(`[praxis-quality] ready host=${host} port=${port} pid=${process.pid}`);
-    console.error(`[praxis-quality] listening host=${host} port=${port} pid=${process.pid}`);
+    console.error(`[flagridge-quality] ready host=${host} port=${port} pid=${process.pid}`);
+    console.error(`[flagridge-quality] listening host=${host} port=${port} pid=${process.pid}`);
   });
   return server;
 }

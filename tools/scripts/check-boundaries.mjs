@@ -50,7 +50,7 @@ for (const plugin of plugins) {
           if (other === plugin) continue;
           const patterns = [
             `plugins/${other}/`,
-            `@praxis/${other}`,
+            `@flagridge/${other}`,
             `../${other}/`,
             `../../${other}/`,
           ];

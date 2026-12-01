@@ -9,8 +9,8 @@ import {
   createJiraProvider,
   createMockFetch,
   createMockJiraState,
-} from "@praxis/jira";
-import { baContentFingerprint } from "@praxis/jira/workflow";
+} from "@flagridge/jira";
+import { baContentFingerprint } from "@flagridge/jira/workflow";
 
 export const WP_ID = "WP-20260914-002";
 export const HISTORICAL_WP_ID = "WP-20260901-001";
@@ -116,7 +116,7 @@ quality:
   writeCanonWpIndex(repo, HISTORICAL_WP_ID, { phasesComplete: true });
   writeWpManifest(repo, HISTORICAL_WP_ID);
 
-  const proposalDir = join(repo, ".praxis-jira", "proposals");
+  const proposalDir = join(repo, ".flagridge-jira", "proposals");
   mkdirSync(proposalDir, { recursive: true });
   writeFileSync(
     join(proposalDir, "PRX-1.json"),
@@ -155,7 +155,7 @@ export async function seedCanonicalJira(fetchImpl) {
     summary: "[DUPLICATE — superseded by PRX-3] Counter library: add reset() to return the counter to zero",
     issueType: "Story",
     parentKey: epic.key,
-    labels: ["praxis-duplicate"],
+    labels: ["flagridge-duplicate"],
   });
   const canon = await provider.createIssue({
     summary: STORY_SPEC.summary,
@@ -163,13 +163,13 @@ export async function seedCanonicalJira(fetchImpl) {
     parentKey: epic.key,
     description: "User Story\nAcceptance Criteria\nRequirement IDs\nE2-FR1",
   });
-  await provider.setIssueProperty(dup.key, "praxis.superseded", true);
-  await provider.setIssueProperty(dup.key, "praxis.supersededBy", canon.key);
-  await provider.setIssueProperty(canon.key, "praxis.artifactId", `ba:${epic.key}:E2-FR1`);
-  await provider.setIssueProperty(canon.key, "praxis.managed", true);
-  await provider.setIssueProperty(canon.key, "praxis.role", "ba");
-  await provider.setIssueProperty(canon.key, "praxis.contentFingerprint", baContentFingerprint(STORY_SPEC));
-  await provider.setIssueProperty(epic.key, "praxis.baHandoff", {
+  await provider.setIssueProperty(dup.key, "flagridge.superseded", true);
+  await provider.setIssueProperty(dup.key, "flagridge.supersededBy", canon.key);
+  await provider.setIssueProperty(canon.key, "flagridge.artifactId", `ba:${epic.key}:E2-FR1`);
+  await provider.setIssueProperty(canon.key, "flagridge.managed", true);
+  await provider.setIssueProperty(canon.key, "flagridge.role", "ba");
+  await provider.setIssueProperty(canon.key, "flagridge.contentFingerprint", baContentFingerprint(STORY_SPEC));
+  await provider.setIssueProperty(epic.key, "flagridge.baHandoff", {
     contract: "jira.ba.architect.handoff",
     version: "1.0.0",
     epicKey: epic.key,

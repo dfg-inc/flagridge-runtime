@@ -79,7 +79,7 @@ export async function verifyClaudePluginZip(zipPath, plugin, version, tmp) {
     fail(`${plugin.id} has top-level bin`);
   }
   const combined = buf.toString("utf8");
-  if (/PRAXIS_JIRA_TOKEN=\S+/.test(combined) && !combined.includes("<redacted>")) {
+  if (/FLAGRIDGE_JIRA_TOKEN=\S+/.test(combined) && !combined.includes("<redacted>")) {
     fail(`${plugin.id} looks like it contains a Jira token`);
   }
 
@@ -109,9 +109,9 @@ export async function verifyClaudePlugins(
   if (manifest.contract && manifest.contract !== MANIFEST_CONTRACT) {
     fail(`unexpected manifest contract ${manifest.contract}`);
   }
-  const tmpRoot = join(tmpdir(), "praxis-plugin-verify");
+  const tmpRoot = join(tmpdir(), "flagridge-plugin-verify");
   mkdirSync(tmpRoot, { recursive: true });
-  const tmp = mkdtempSync(join(tmpRoot, "praxis-plugin-"));
+  const tmp = mkdtempSync(join(tmpRoot, "flagridge-plugin-"));
   const pluginReports = [];
   try {
     for (const plugin of PLUGINS) {

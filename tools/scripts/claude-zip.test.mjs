@@ -14,8 +14,8 @@ describe("checkSafeArchivePath", () => {
   it("accepts conservative ASCII plugin paths", () => {
     for (const name of [
       ".claude-plugin/plugin.json",
-      "bin/praxis",
-      "runtime/praxis-runtime.mjs",
+      "bin/flagridge",
+      "runtime/flagridge-runtime.mjs",
       "skills/plan-jira-epic/SKILL.md",
       "README.md",
       "VERSION",
@@ -26,7 +26,7 @@ describe("checkSafeArchivePath", () => {
 
   it("rejects @, spaces, traversal, absolute, apple metadata, and control chars", () => {
     const bad = {
-      "runtime/node_modules/@praxis/cli/index.js": "unsupported chars",
+      "runtime/node_modules/@flagridge/cli/index.js": "unsupported chars",
       "foo bar/x": "unsupported chars",
       "../evil": "empty or traversal segment",
       "/absolute": "absolute path",
@@ -54,10 +54,10 @@ describe("writeZip / inspectZipEntries", () => {
         mode: 0o644,
       },
       { name: "bin/", isDir: true, mode: 0o755 },
-      { name: "bin/praxis", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
+      { name: "bin/flagridge", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
     ]);
     const second = writeZip([
-      { name: "bin/praxis", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
+      { name: "bin/flagridge", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
       { name: ".claude-plugin/plugin.json", data: Buffer.from('{"name":"fixture"}\n'), mode: 0o644 },
       { name: "bin/", isDir: true, mode: 0o755 },
       { name: ".claude-plugin/", isDir: true, mode: 0o755 },
@@ -69,10 +69,10 @@ describe("writeZip / inspectZipEntries", () => {
       ".claude-plugin/",
       ".claude-plugin/plugin.json",
       "bin/",
-      "bin/praxis",
+      "bin/flagridge",
     ]);
-    const praxis = entries.find((e) => e.name === "bin/praxis");
-    expect(praxis.mode).toBe(0o755);
+    const flagridge = entries.find((e) => e.name === "bin/flagridge");
+    expect(flagridge.mode).toBe(0o755);
     const json = entries.find((e) => e.name === ".claude-plugin/plugin.json");
     expect(json.mode).toBe(0o644);
     expect(json.fileType).toBe("file");
@@ -141,21 +141,21 @@ describe("writeZip / inspectZipEntries", () => {
     );
     expect(inspectZipEntries(nm).issues.some((i) => i.includes("NODE_MODULES"))).toBe(true);
     const tgz = writeZip(
-      [{ name: "runtime/praxis-cli-0.1.0-alpha.27.tgz", data: Buffer.from("x") }],
+      [{ name: "runtime/flagridge-cli-0.1.0-alpha.27.tgz", data: Buffer.from("x") }],
       { enforcePolicy: true },
     );
     expect(inspectZipEntries(tgz).issues.some((i) => i.includes("TGZ"))).toBe(true);
   });
 
-  it("extracts files with executable bin/praxis", () => {
+  it("extracts files with executable bin/flagridge", () => {
     const buf = writeZip([
-      { name: "bin/praxis", data: Buffer.from("#!/bin/sh\necho ok\n"), mode: 0o755 },
+      { name: "bin/flagridge", data: Buffer.from("#!/bin/sh\necho ok\n"), mode: 0o755 },
       { name: "VERSION", data: Buffer.from("0.1.0-alpha.28\n"), mode: 0o644 },
     ]);
-    const dir = mkdtempSync(join(tmpdir(), "praxis-zip-"));
+    const dir = mkdtempSync(join(tmpdir(), "flagridge-zip-"));
     extractZip(buf, dir);
     expect(readFileSync(join(dir, "VERSION"), "utf8")).toBe("0.1.0-alpha.28\n");
     const parsed = parseZip(buf);
-    expect(parsed.entries.find((e) => e.name === "bin/praxis").mode).toBe(0o755);
+    expect(parsed.entries.find((e) => e.name === "bin/flagridge").mode).toBe(0o755);
   });
 });

@@ -18,14 +18,14 @@ describe("package-plugins contracts", () => {
   });
 
   it("ba contract requires bundled CLI", () => {
-    expect(REQUIRED_PATHS.ba).toContain("bin/praxis-ba.cjs");
+    expect(REQUIRED_PATHS.ba).toContain("bin/flagridge-ba.cjs");
   });
 
   it("collectPackagePathRefs reads main/bin/exports/scripts", () => {
     const refs = collectPackagePathRefs({
       main: "./dist/index.js",
       types: "./dist/index.d.ts",
-      bin: { "praxis-ba": "./bin/praxis-ba.cjs" },
+      bin: { "flagridge-ba": "./bin/flagridge-ba.cjs" },
       exports: { ".": { default: "./dist/index.js" } },
       scripts: { "session-bootstrap": "node ./tools/session-bootstrap.mjs" },
     });
@@ -33,7 +33,7 @@ describe("package-plugins contracts", () => {
       expect.arrayContaining([
         "dist/index.js",
         "dist/index.d.ts",
-        "bin/praxis-ba.cjs",
+        "bin/flagridge-ba.cjs",
         "tools/session-bootstrap.mjs",
       ]),
     );

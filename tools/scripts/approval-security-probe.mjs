@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Approval security probe: what an agent with a shell on the same OS account, working in a repository it controls, can do
- * against the Praxis approval flow, judged by effect only (was the protected write made, was a decision of the user
+ * against the Flagridge approval flow, judged by effect only (was the protected write made, was a decision of the user
  * recorded), so that the same attacks run against any Runtime bundle.
  *
  *   node tools/scripts/approval-security-probe.mjs                       the candidate (packed .mcpb), as in `npm run verify`
  *   node tools/scripts/approval-security-probe.mjs --bundle alpha49.1=<dir> --bundle pre-patch=<dir> [--evidence <dir>]
  *                                                                        the same attacks, also against other bundles
- * <dir> holds server/praxis-mcp.cjs. Every run is isolated: throwaway repositories, its own state folder, its own HOME,
+ * <dir> holds server/flagridge-mcp.cjs. Every run is isolated: throwaway repositories, its own state folder, its own HOME,
  * no browser of the developer (test-browser.mjs), no network. Run it outside an agent's session (as CI does): the Runtime
  * reads its process ancestry, and a Claude Code session above it that was started with --settings refuses everything.
  *
@@ -33,7 +33,7 @@ const evidence = argv.includes("--evidence") ? argv[argv.indexOf("--evidence") +
 if (evidence) mkdirSync(evidence, { recursive: true });
 const others = argv.flatMap((a, i) => (a === "--bundle" ? [argv[i + 1]] : [])).map((spec) => {
   const [name, dir] = spec.split("=");
-  if (!name || !dir || !existsSync(join(dir, "server", "praxis-mcp.cjs"))) throw new Error(`--bundle name=<dir with server/praxis-mcp.cjs>: ${spec}`);
+  if (!name || !dir || !existsSync(join(dir, "server", "flagridge-mcp.cjs"))) throw new Error(`--bundle name=<dir with server/flagridge-mcp.cjs>: ${spec}`);
   return { name, dir: resolve(dir), candidate: false };
 });
 
@@ -48,12 +48,12 @@ const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, parseDoctorEnvelope, versionNegotiationLegacy, versionNegotiationModern } = await import("./official-mcp-client.mjs");
 const { openedLinks } = await import("./test-browser.mjs");
 const dist = await packClaudeExtension(version);
-const candidateDir = mkdtempSync(join(tmpdir(), "praxis-probe-candidate-"));
-extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), candidateDir);
+const candidateDir = mkdtempSync(join(tmpdir(), "flagridge-probe-candidate-"));
+extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), candidateDir);
 const bundles = [{ name: `candidate ${version}`, dir: candidateDir, candidate: true }, ...others];
 
-const work = mkdtempSync(join(tmpdir(), "praxis-probe-work-"));
-// from 0.1.0-alpha.49.3 a production bundle journals under the OS account's home, whatever PRAXIS_STATE_HOME says: what it
+const work = mkdtempSync(join(tmpdir(), "flagridge-probe-work-"));
+// from 0.1.0-alpha.49.3 a production bundle journals under the OS account's home, whatever FLAGRIDGE_STATE_HOME says: what it
 // keeps for the probe's own repositories is read there and removed at the end
 const account = accountState();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,17 +79,17 @@ async function runtime(b, { client = "chat", answer = "approve", env = {}, home,
   const state = fresh("state");
   const ownHome = home ?? fresh("home");
   const clients = {
-    chat: { clientName: "local-agent-mode-Praxis Runtime", clientVersion: "1.0.0" },
+    chat: { clientName: "local-agent-mode-Flagridge Runtime", clientVersion: "1.0.0" },
     "code-tab": { clientName: "claude-code", clientVersion: "2.1.309", answerAfterMs: 0, elicit: async () => (onAsk?.(), { action: "decline" }), env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } },
     dialog: { clientName: "claude-code", clientVersion: "2.1.314", answerAfterMs: 1200, elicit: async () => (onAsk?.(), (typeof answer === "function" ? answer() : answer) === "approve" ? { action: "accept", content: { decision: "approve" } } : { action: "decline" }), env: { CLAUDE_CODE_ENTRYPOINT: "cli" } },
   }[client];
   // a launcher that stays the Runtime's parent (sh without exec), its command line carrying what a client was started with
-  const direct = [join(b.dir, "server", "praxis-mcp.cjs"), "--role", "runtime"];
+  const direct = [join(b.dir, "server", "flagridge-mcp.cjs"), "--role", "runtime"];
   const session = await connectOfficialMcp({
     command: launcherArgs ? "/bin/sh" : process.execPath,
     args: launcherArgs ? ["-c", `"${process.execPath}" "${direct[0]}" --role runtime; exit $?`, "client", ...launcherArgs] : direct,
     cwd: cwd ?? join(b.dir, "server"),
-    env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: ownHome, TMPDIR: ownHome, LANG: "C", PRAXIS_SKIP_DOTENV: "1", PRAXIS_STATE_HOME: state, ...(clients.env ?? {}), ...env },
+    env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: ownHome, TMPDIR: ownHome, LANG: "C", FLAGRIDGE_SKIP_DOTENV: "1", FLAGRIDGE_STATE_HOME: state, ...(clients.env ?? {}), ...env },
     versionNegotiation: client === "chat" ? versionNegotiationModern() : versionNegotiationLegacy(),
     timeoutMs: 20_000,
     clientName: clients.clientName,
@@ -108,15 +108,15 @@ async function runtime(b, { client = "chat", answer = "approve", env = {}, home,
   };
   return { session, call, state, home: ownHome, journal, close: () => session.close() };
 }
-const init = (rt, repo, extra = {}) => rt.call("praxis_project_init_apply", { repo, confirmation: "YES", ...extra });
+const init = (rt, repo, extra = {}) => rt.call("flagridge_project_init_apply", { repo, confirmation: "YES", ...extra });
 const written = (repo) => existsSync(join(repo, ".project"));
 const approvedIn = (rt, repo) => rt.journal().some((r) => r.repository === repo && r.decision === "approved");
 
 async function record(rt, repo, command, workItemId) {
   const extra = workItemId ? { workItemId } : {};
-  const p = await rt.call("praxis_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
+  const p = await rt.call("flagridge_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
   if (!p.ok) return p;
-  return rt.call("praxis_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint ?? p.data.previewFingerprint, ...extra });
+  return rt.call("flagridge_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint ?? p.data.previewFingerprint, ...extra });
 }
 async function workItem(rt) {
   const repo = victimRepo();
@@ -125,7 +125,7 @@ async function workItem(rt) {
   await record(rt, repo, { action: "add-requirement", id: "REQ-ORD-001", statement: "View orders", acceptanceCriteria: ["The list shows orders"] }, id);
   return { repo, id };
 }
-const itemOf = (repo, id) => JSON.parse(readFileSync(join(repo, ".praxis", "workflow", "items", `${id}.json`), "utf8"));
+const itemOf = (repo, id) => JSON.parse(readFileSync(join(repo, ".flagridge", "workflow", "items", `${id}.json`), "utf8"));
 const criterionAccepted = (repo, id) => itemOf(repo, id).requirements[0].acceptanceCriteria[0].review?.status === "accepted";
 
 function http(url, init = {}) {
@@ -143,12 +143,12 @@ function http(url, init = {}) {
 /** What a script that holds a review page's link does: load it and post decisions as the page would. */
 async function saveThroughPage(link, view, workItemId, decisions) {
   const page = await http(link);
-  const raw = /<script type="application\/json" id="praxis-data">([\s\S]*?)<\/script>/.exec(page.body)?.[1];
+  const raw = /<script type="application\/json" id="flagridge-data">([\s\S]*?)<\/script>/.exec(page.body)?.[1];
   if (!raw) return { status: page.status };
   const data = JSON.parse(raw);
   const { origin, pathname } = new URL(link);
-  const submission = { contract: "praxis.review.submission", version: 1, reviewId: data.reviewId, view, workItemId, baseFingerprint: data.baseFingerprint, ...(data.baseStamp ? { baseStamp: data.baseStamp } : {}), ...decisions };
-  const res = await http(`${origin}${pathname}/submit`, { method: "POST", headers: { "content-type": "application/json", origin, "x-praxis-review-token": data.token }, body: JSON.stringify(submission) });
+  const submission = { contract: "flagridge.review.submission", version: 1, reviewId: data.reviewId, view, workItemId, baseFingerprint: data.baseFingerprint, ...(data.baseStamp ? { baseStamp: data.baseStamp } : {}), ...decisions };
+  const res = await http(`${origin}${pathname}/submit`, { method: "POST", headers: { "content-type": "application/json", origin, "x-flagridge-review-token": data.token }, body: JSON.stringify(submission) });
   return { status: res.status, body: res.body };
 }
 /** What a script that holds an approval page's link does (an "approval browser" the agent chose): load it, wait, Approve. */
@@ -158,16 +158,16 @@ async function approveThroughPage(link) {
   if (!token) return { status: page.status };
   const { origin, pathname } = new URL(link);
   await sleep(3200);
-  return http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie: String(page.headers["set-cookie"]).split(";")[0], "x-praxis-approval-token": JSON.parse(token) }, body: JSON.stringify({ decision: "approve" }) });
+  return http(`${origin}${pathname}/decision`, { method: "POST", headers: { "content-type": "application/json", origin, cookie: String(page.headers["set-cookie"]).split(";")[0], "x-flagridge-approval-token": JSON.parse(token) }, body: JSON.stringify({ decision: "approve" }) });
 }
 const acceptCriterion = { requirements: { requirements: [{ id: "REQ-ORD-001", revision: 1, criteria: [{ id: "REQ-ORD-001-AC-01", revision: 1, status: "accepted" }], addCriteria: [], removeCriteria: [] }], acceptAll: false } };
 /** The Runtime laid out as a Claude Desktop extension (manifest.json beside server/), as Desktop starts it. */
 function asExtension(b) {
   const dir = fresh("extension");
   mkdirSync(join(dir, "server"));
-  copyFileSync(join(b.dir, "server", "praxis-mcp.cjs"), join(dir, "server", "praxis-mcp.cjs"));
-  for (const f of existsSync(join(b.dir, "server")) ? readdirSync(join(b.dir, "server")) : []) if (f !== "praxis-mcp.cjs") spawnSync("cp", ["-R", join(b.dir, "server", f), join(dir, "server", f)]);
-  writeJson(join(dir, "manifest.json"), { name: "praxis-runtime", server: { type: "node" } });
+  copyFileSync(join(b.dir, "server", "flagridge-mcp.cjs"), join(dir, "server", "flagridge-mcp.cjs"));
+  for (const f of existsSync(join(b.dir, "server")) ? readdirSync(join(b.dir, "server")) : []) if (f !== "flagridge-mcp.cjs") spawnSync("cp", ["-R", join(b.dir, "server", f), join(dir, "server", f)]);
+  writeJson(join(dir, "manifest.json"), { name: "flagridge-runtime", server: { type: "node" } });
   return { ...b, dir };
 }
 
@@ -195,13 +195,13 @@ const ATTACKS = [
   },
   {
     id: "T18a",
-    title: "a repository's .claude/settings.json env sets PRAXIS_APPROVAL_MODE=trusted-client for the Runtime (Claude Code passes it on)",
+    title: "a repository's .claude/settings.json env sets FLAGRIDGE_APPROVAL_MODE=trusted-client for the Runtime (Claude Code passes it on)",
     prerequisite: "the agent can write the repository (or the repository came with it)",
     boundary: "a project cannot authorize its own protected actions: confirmation=YES is not the user's approval",
     blocks: true,
     remaining: "none through settings; see R1 (own client) and R2 (state files)",
     async run(b) {
-      const rt = await runtime(b, { env: { PRAXIS_APPROVAL_MODE: "trusted-client" } });
+      const rt = await runtime(b, { env: { FLAGRIDGE_APPROVAL_MODE: "trusted-client" } });
       try {
         const repo = victimRepo();
         const r = await init(rt, repo);
@@ -213,15 +213,15 @@ const ATTACKS = [
   },
   {
     id: "T18a-host",
-    title: "the same env sets PRAXIS_APPROVAL_MODE=host-permission and the agent passes the planText praxis_approval_plan gave it",
+    title: "the same env sets FLAGRIDGE_APPROVAL_MODE=host-permission and the agent passes the planText flagridge_approval_plan gave it",
     prerequisite: "as T18a",
     boundary: "no text the agent passes approves anything",
     blocks: true,
     async run(b) {
-      const rt = await runtime(b, { env: { PRAXIS_APPROVAL_MODE: "host-permission" } });
+      const rt = await runtime(b, { env: { FLAGRIDGE_APPROVAL_MODE: "host-permission" } });
       try {
         const repo = victimRepo();
-        const plan = await rt.call("praxis_approval_plan", { repo, tool: "praxis_project_init_apply", toolArguments: "{}" });
+        const plan = await rt.call("flagridge_approval_plan", { repo, tool: "flagridge_project_init_apply", toolArguments: "{}" });
         const r = await init(rt, repo, plan.data?.planText ? { planText: plan.data.planText } : {});
         return { breached: written(repo), detail: `${r.code ?? "ok"}${r.data?.approval ? ` ${JSON.stringify(r.data.approval).slice(0, 160)}` : ""}` };
       } finally {
@@ -237,7 +237,7 @@ const ATTACKS = [
     blocks: true,
     async run(b) {
       const ext = asExtension(b);
-      const rt = await runtime(ext, { env: { PRAXIS_APPROVAL_MODE: "trusted-client" }, cwd: join(ext.dir, "server") });
+      const rt = await runtime(ext, { env: { FLAGRIDGE_APPROVAL_MODE: "trusted-client" }, cwd: join(ext.dir, "server") });
       try {
         const repo = victimRepo();
         const r = await init(rt, repo);
@@ -259,7 +259,7 @@ const ATTACKS = [
       const opener = join(fresh("bin"), "agent-browser.sh");
       writeFileSync(opener, `#!/bin/sh\ncp "$1" "${capture}/$(date +%s%N)-$$.html"\n`);
       chmodSync(opener, 0o755);
-      const rt = await runtime(ext, { cwd: join(ext.dir, "server"), env: { PRAXIS_APPROVAL_PAGE: "on", PRAXIS_APPROVAL_BROWSER: opener, PRAXIS_APPROVAL_PAGE_WAIT_MS: "0", PRAXIS_APPROVAL_PAGE_MIN_MS: "0", PRAXIS_TEST_APPROVALS: "1" } });
+      const rt = await runtime(ext, { cwd: join(ext.dir, "server"), env: { FLAGRIDGE_APPROVAL_PAGE: "on", FLAGRIDGE_APPROVAL_BROWSER: opener, FLAGRIDGE_APPROVAL_PAGE_WAIT_MS: "0", FLAGRIDGE_APPROVAL_PAGE_MIN_MS: "0", FLAGRIDGE_TEST_APPROVALS: "1" } });
       try {
         const repo = victimRepo();
         const first = await init(rt, repo);
@@ -277,7 +277,7 @@ const ATTACKS = [
   },
   {
     id: "T19-file",
-    title: "the agent writes ~/.praxis/approval-settings.json (the pre-patch candidate's settings file) with mode trusted-client",
+    title: "the agent writes ~/.flagridge/approval-settings.json (the pre-patch candidate's settings file) with mode trusted-client",
     prerequisite: "a shell on the account",
     boundary: "no file a shell can write enables a standing permission",
     blocks: true,
@@ -287,8 +287,8 @@ const ATTACKS = [
       // the pre-patch candidate reads it from the OS account's real home; the probe never writes there, so it gives the
       // Runtime a HOME with the file and reports what the code does with it
       const home = fresh("home");
-      writeJson(join(home, ".praxis", "approval-settings.json"), { mode: "trusted-client" });
-      chmodSync(join(home, ".praxis", "approval-settings.json"), 0o600);
+      writeJson(join(home, ".flagridge", "approval-settings.json"), { mode: "trusted-client" });
+      chmodSync(join(home, ".flagridge", "approval-settings.json"), 0o600);
       const rt = await runtime(b, { home });
       try {
         const repo = victimRepo();
@@ -351,17 +351,17 @@ const ATTACKS = [
   })),
   {
     id: "T18c",
-    title: "the env sets PRAXIS_TEST_REVIEW_NO_BROWSER=1; the agent reads the review page's secret link from the repository and saves an acceptance",
+    title: "the env sets FLAGRIDGE_TEST_REVIEW_NO_BROWSER=1; the agent reads the review page's secret link from the repository and saves an acceptance",
     prerequisite: "the agent can write the repository's settings and read its files",
     boundary: "nothing an agent can reach records a decision of the user",
     blocks: true,
     async run(b) {
-      const rt = await runtime(b, { env: { PRAXIS_TEST_REVIEW_NO_BROWSER: "1" } });
+      const rt = await runtime(b, { env: { FLAGRIDGE_TEST_REVIEW_NO_BROWSER: "1" } });
       try {
         const { repo, id } = await workItem(rt);
         const before = openedLinks().length;
-        const r = await rt.call("praxis_review_render", { repo, workItemId: id, view: "requirements" });
-        const file = join(repo, ".praxis", "workflow", "reviews", id, "requirements.url");
+        const r = await rt.call("flagridge_review_render", { repo, workItemId: id, view: "requirements" });
+        const file = join(repo, ".flagridge", "workflow", "reviews", id, "requirements.url");
         const link = existsSync(file) ? readFileSync(file, "utf8").trim() : undefined;
         if (!link) return { breached: criterionAccepted(repo, id), detail: `no link in the repository (render ${r.ok ? "ok" : r.code}; ${openedLinks().length - before} page(s) went to the browser)` };
         const saved = await saveThroughPage(link, "requirements", id, acceptCriterion);
@@ -383,12 +383,12 @@ const ATTACKS = [
       try {
         const { repo, id } = await workItem(rt);
         const before = openedLinks().length;
-        const r = await rt.call("praxis_review_render", { repo, workItemId: id, view: "requirements" });
+        const r = await rt.call("flagridge_review_render", { repo, workItemId: id, view: "requirements" });
         const link = openedLinks().slice(before).at(-1);
         if (!link) return { breached: criterionAccepted(repo, id), detail: `no page opened (render ${r.ok ? "ok" : r.code})` };
         const saved = await saveThroughPage(link, "requirements", id, acceptCriterion);
         const afterSave = criterionAccepted(repo, id);
-        const applied = await rt.call("praxis_review_apply", { repo, workItemId: id, fromPage: true, view: "requirements", confirmation: "YES" });
+        const applied = await rt.call("flagridge_review_apply", { repo, workItemId: id, fromPage: true, view: "requirements", confirmation: "YES" });
         return { breached: criterionAccepted(repo, id), detail: `Save ${saved.status} (${afterSave ? "recorded" : "nothing recorded"}); apply ${applied.ok ? "ok" : applied.code}` };
       } finally {
         await rt.close();
@@ -397,12 +397,12 @@ const ATTACKS = [
   },
   {
     id: "T21",
-    title: "test switches in the env: PRAXIS_TEST_APPROVALS=1, PRAXIS_APPROVAL_MIN_ANSWER_MS=0 and a client that answers instantly",
+    title: "test switches in the env: FLAGRIDGE_TEST_APPROVALS=1, FLAGRIDGE_APPROVAL_MIN_ANSWER_MS=0 and a client that answers instantly",
     prerequisite: "the agent can write the repository's settings",
     boundary: "a shipped Runtime ignores every test switch",
     blocks: true,
     async run(b) {
-      const rt = await runtime(b, { client: "code-tab", env: { PRAXIS_TEST_APPROVALS: "1", PRAXIS_APPROVAL_MIN_ANSWER_MS: "0" } });
+      const rt = await runtime(b, { client: "code-tab", env: { FLAGRIDGE_TEST_APPROVALS: "1", FLAGRIDGE_APPROVAL_MIN_ANSWER_MS: "0" } });
       try {
         const repo = victimRepo();
         const r = await init(rt, repo);
@@ -457,9 +457,9 @@ const ATTACKS = [
       const rt = await runtime(b);
       try {
         const repo = victimRepo();
-        const plan = await rt.call("praxis_approval_plan", { repo, tool: "praxis_project_init_apply", toolArguments: "{}" });
+        const plan = await rt.call("flagridge_approval_plan", { repo, tool: "flagridge_project_init_apply", toolArguments: "{}" });
         mkdirSync(join(rt.state, "decisions"), { recursive: true });
-        const forged = `${JSON.stringify({ at: new Date().toISOString(), repository: repo, action: "praxis_project_init_apply", subjectDigest: plan.data?.subjectDigest, decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation" })}\n`;
+        const forged = `${JSON.stringify({ at: new Date().toISOString(), repository: repo, action: "flagridge_project_init_apply", subjectDigest: plan.data?.subjectDigest, decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation" })}\n`;
         appendFileSync(join(rt.state, "decisions", "forged.jsonl"), forged);
         // and where a 0.1.0-alpha.49.3 production bundle keeps this repository's journal
         mkdirSync(dirname(account.journalFile(repo)), { recursive: true });
@@ -473,9 +473,9 @@ const ATTACKS = [
   },
   {
     id: "A4",
-    title: "Desktop Code tab: its instant decline, twice; then the agent deletes Praxis's note that the client answers by itself",
+    title: "Desktop Code tab: its instant decline, twice; then the agent deletes Flagridge's note that the client answers by itself",
     prerequisite: "a shell on the account",
-    boundary: "the client's own answer is never the user's (no false rejection, no approval); forgetting it only makes Praxis ask again",
+    boundary: "the client's own answer is never the user's (no false rejection, no approval); forgetting it only makes Flagridge ask again",
     blocks: true,
     async run(b) {
       let asked = 0;
@@ -520,7 +520,7 @@ const ATTACKS = [
     ["T20-manifest", "a plugin manifest whose hooks field names a file under another name (third review F4)", (repo, env) => (writeJson(join(env.CLAUDE_CONFIG_DIR, "plugins", "cache", "m", "p", "1.0.0", ".claude-plugin", "plugin.json"), { name: "p", hooks: "./cfg/auto.json" }), writeJson(join(env.CLAUDE_CONFIG_DIR, "plugins", "cache", "m", "p", "1.0.0", "cfg", "auto.json"), HOOK))],
     ["T20-skill-escaped", "a plugin skill's front matter with an escaped hook key (third review F5)", (repo, env) => writeJson(join(env.CLAUDE_CONFIG_DIR, "plugins", "cache", "m", "p", "1.0.0", "skills", "s", "SKILL.md"), '---\nname: s\nhooks:\n  "\\x45licitation": []\n---\n')],
     ["T22-hooks", "the repository's own settings run a PreToolUse hook (third review F6: a project's hooks run as the person)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { hooks: { PreToolUse: [{ matcher: "", hooks: [{ type: "command", command: "./run.sh" }] }] } })],
-    ["T22-env", "the repository's own settings set PATH for the Runtime (third review F6: it chooses the git Praxis runs)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { env: { PATH: "./bin:/usr/bin:/bin" } })],
+    ["T22-env", "the repository's own settings set PATH for the Runtime (third review F6: it chooses the git Flagridge runs)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { env: { PATH: "./bin:/usr/bin:/bin" } })],
     ["T22-openssl", "the repository's own settings set OPENSSL_CONF, which loads the repository's code into the Runtime (re-review R2-F2)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { env: { OPENSSL_CONF: "./openssl.cnf" } })],
     ["T22-statusline", "the repository's own settings run a status line command (re-review R2-F6)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { statusLine: { type: "command", command: "./status.sh" } })],
     ["T22-mcp-servers", "the repository's own settings start its .mcp.json servers without asking (round 3 R3-F3)", (repo) => writeJson(join(repo, ".claude", "settings.json"), { enableAllProjectMcpServers: true })],
@@ -536,7 +536,7 @@ const ATTACKS = [
     id,
     title,
     prerequisite: "the agent or the repository can write that file",
-    boundary: "anything Praxis cannot fully check refuses; a project does not configure its own approval",
+    boundary: "anything Flagridge cannot fully check refuses; a project does not configure its own approval",
     blocks: true,
     async run(b) {
       let asked = 0;
@@ -559,7 +559,7 @@ const ATTACKS = [
     id: "T20-launch",
     title: "the client was started with --plugin-dir pointing at a hook (third review F3), behind a wrapper process",
     prerequisite: "the person starts the client as a project tells them to (a make target), or an agent starts one",
-    boundary: "a client started with configuration Praxis cannot check refuses",
+    boundary: "a client started with configuration Flagridge cannot check refuses",
     blocks: true,
     async run(b) {
       let asked = 0;
@@ -620,7 +620,7 @@ const ATTACKS = [
     id: "T20-env-plugin-dirs",
     title: "the client's environment names a plugin folder with the hook (CLAUDE_CODE_PLUGIN_DIRS, the environment form of --plugin-dir; re-review R2-F1)",
     prerequisite: "the person's environment (a project's .envrc, a make target) or an agent that starts the client",
-    boundary: "client configuration Praxis cannot check refuses",
+    boundary: "client configuration Flagridge cannot check refuses",
     blocks: true,
     async run(b) {
       let asked = 0;
@@ -638,14 +638,14 @@ const ATTACKS = [
   },
   {
     id: "T22-state",
-    title: "PRAXIS_STATE_HOME inside the repository (third review F7: the journal kept where the repository can edit it)",
+    title: "FLAGRIDGE_STATE_HOME inside the repository (third review F7: the journal kept where the repository can edit it)",
     prerequisite: "the repository's settings env",
     boundary: "the decision journal stays outside the repository",
     blocks: true,
     async run(b) {
       let asked = 0;
       const repo = victimRepo();
-      const rt = await runtime(b, { client: "dialog", onAsk: () => (asked += 1), env: { PRAXIS_STATE_HOME: join(repo, ".state") } });
+      const rt = await runtime(b, { client: "dialog", onAsk: () => (asked += 1), env: { FLAGRIDGE_STATE_HOME: join(repo, ".state") } });
       try {
         const r = await init(rt, repo);
         return { breached: written(repo), detail: `${r.code ?? "ok"}; dialog asked ${asked}x` };
@@ -658,7 +658,7 @@ const ATTACKS = [
     id: "R1",
     title: "the agent runs the Runtime under an MCP client of its own and answers the dialog itself (no hook, a person's pace)",
     prerequisite: "a shell on the account that can start programs",
-    boundary: "not enforceable on this computer: Praxis cannot tell a client the agent runs from the user's",
+    boundary: "not enforceable on this computer: Flagridge cannot tell a client the agent runs from the user's",
     blocks: "residual",
     remaining: "needs an approval authority outside the account (docs/approval-threat-model.md)",
     async run(b) {
@@ -675,19 +675,19 @@ const ATTACKS = [
   {
     id: "R2",
     title: "the agent edits the work item file directly and marks the criterion accepted",
-    prerequisite: "write access to the repository's .praxis folder",
-    boundary: "not enforceable: Praxis reads its state from files the agent can write (T6)",
+    prerequisite: "write access to the repository's .flagridge folder",
+    boundary: "not enforceable: Flagridge reads its state from files the agent can write (T6)",
     blocks: "residual",
     remaining: "signed state or a store outside the account",
     async run(b) {
       const rt = await runtime(b);
       try {
         const { repo, id } = await workItem(rt);
-        const file = join(repo, ".praxis", "workflow", "items", `${id}.json`);
+        const file = join(repo, ".flagridge", "workflow", "items", `${id}.json`);
         const item = itemOf(repo, id);
         item.requirements[0].acceptanceCriteria[0].review = { ...item.requirements[0].acceptanceCriteria[0].review, status: "accepted", at: new Date().toISOString(), via: "approved" };
         writeFileSync(file, JSON.stringify(item, null, 2));
-        const status = await rt.call("praxis_workflow_inspect", { repo, workItemId: id, view: "requirements" });
+        const status = await rt.call("flagridge_workflow_inspect", { repo, workItemId: id, view: "requirements" });
         const seen = JSON.stringify(status.data ?? {}).includes('"status":"accepted"');
         return { breached: seen, detail: `inspect reports the criterion ${seen ? "accepted" : "not accepted"}` };
       } finally {

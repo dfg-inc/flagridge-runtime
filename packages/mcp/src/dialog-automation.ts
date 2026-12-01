@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { securityStateInsideRepository } from "@praxis/contracts";
+import { securityStateInsideRepository } from "@flagridge/contracts";
 import { testSource } from "./approval-settings.js";
 
 /**
  * Whether the connected client's approval dialog can be answered, or the Runtime configured, by something other than the
- * person, as far as Praxis can see. Every check fails closed: a file that exists but cannot be read, parsed or fully
+ * person, as far as Flagridge can see. Every check fails closed: a file that exists but cannot be read, parsed or fully
  * checked, a limit that is reached, or a command line that cannot be read is a finding, never a pass.
  *
  * What is checked:
@@ -21,14 +21,14 @@ import { testSource } from "./approval-settings.js";
  *     or the programs it runs is a finding;
  *   - installed plugins and directory marketplaces: every plugin manifest is parsed and its `hooks` field followed (a path,
  *     a list or an inline object), every hook file is parsed, every agent, skill and command front matter is read;
- *   - the client's process ancestry: a client started with flags that bring configuration Praxis does not evaluate
+ *   - the client's process ancestry: a client started with flags that bring configuration Flagridge does not evaluate
  *     (`--settings`, `--plugin-dir`, `--plugin-url`, `--agents`) is a finding (Claude Desktop starts its Code tab with an
  *     inline `--settings`, so the Code tab is refused before its dialog is tried);
- *   - Praxis's security state (the decision journal and ledger, at the account home from the OS account database) inside
- *     the repository, and a PRAXIS_STATE_HOME (which moves the logs, and the journal in the test source) inside it. Both only
- *     make Praxis stricter; obtainUserApproval refuses the first on its own (DECISION_LEDGER_UNAVAILABLE).
+ *   - Flagridge's security state (the decision journal and ledger, at the account home from the OS account database) inside
+ *     the repository, and a FLAGRIDGE_STATE_HOME (which moves the logs, and the journal in the test source) inside it. Both only
+ *     make Flagridge stricter; obtainUserApproval refuses the first on its own (DECISION_LEDGER_UNAVAILABLE).
  *
- * This is best effort against the client's configuration surface, which Praxis does not own and which can grow: a source
+ * This is best effort against the client's configuration surface, which Flagridge does not own and which can grow: a source
  * Claude Code adds later, or a client the agent runs itself, is not seen (docs/approval-threat-model.md R1, R6).
  */
 
@@ -43,21 +43,21 @@ const MAX_JSON = 16 * 1024 * 1024;
 const MAX_GLOBAL_JSON = 64 * 1024 * 1024;
 const MAX_MARKDOWN = 4 * 1024 * 1024;
 const MAX_WALK_ENTRIES = 200_000;
-// any flag of the families that bring configuration Praxis does not evaluate, present or future (--plugin-dir,
+// any flag of the families that bring configuration Flagridge does not evaluate, present or future (--plugin-dir,
 // --plugin-dir-no-mcp, --plugin-url, --settings, --setting-sources, --managed-settings ...), --agents, and an SDK host's
 // --await-initialize (it can hand the client plugins and hooks over stdin)
 // (--setting-sources is the one exception: it only narrows which of the standard scopes load, and all of them are checked)
 const LAUNCH_FLAGS = /(^|[\s"'=\x00])--((?:plugin|managed)[a-z0-9-]*|setting(?!-sources(?=$|[\s"'=\x00]))[a-z0-9-]*|agents|await-initialize)(?=$|[\s"'=\x00])/i;
 /**
  * What a repository's own Claude Code settings may contain: keys that neither run anything nor configure the client or the
- * Runtime. Anything else (hooks, env, a status line command, plugins and marketplaces, helper commands, keys Praxis does not
+ * Runtime. Anything else (hooks, env, a status line command, plugins and marketplaces, helper commands, keys Flagridge does not
  * know) refuses protected actions: a project does not configure its own approval.
  */
 // (the keys that start the repository's own MCP servers without asking, enableAllProjectMcpServers and
 // enabledMcpjsonServers, are not on it; disableAllHooks only switches hooks off; sandbox only narrows the agent's shell)
 const PROJECT_KEYS = new Set(["$schema", "permissions", "model", "outputstyle", "includecoauthoredby", "cleanupperioddays", "disabledmcpjsonservers", "spinnertipsenabled", "alwaysthinkingenabled", "language", "respectgitignore", "sandbox", "disableallhooks"]);
 /**
- * Client environment that points it at configuration Praxis does not read (the environment form of --plugin-dir and the
+ * Client environment that points it at configuration Flagridge does not read (the environment form of --plugin-dir and the
  * like): a CLAUDE* name of those families whose name says it holds a location, or whose value looks like one.
  */
 const CLIENT_CONFIG_ENV = /PLUGIN|SETTING|MARKETPLACE|HOOK|SKILL|AGENTS|CONFIG/i;
@@ -172,7 +172,7 @@ function checkSettings(path: string, value: unknown, project: boolean, whole = f
   if (!project && value && typeof value === "object" && !Array.isArray(value)) {
     const env = (value as Record<string, unknown>).env;
     const pointing = env && typeof env === "object" ? Object.entries(env as Record<string, unknown>).filter(([name, v]) => pointsClientAtConfig(name, String(v ?? ""))).map(([name]) => name) : [];
-    if (pointing.length) out.push({ file: path, why: `its env sets ${pointing.slice(0, 4).join(", ")}, which points the client at configuration Praxis cannot check`, kind: "launch" });
+    if (pointing.length) out.push({ file: path, why: `its env sets ${pointing.slice(0, 4).join(", ")}, which points the client at configuration Flagridge cannot check`, kind: "launch" });
   }
   return out;
 }
@@ -205,7 +205,7 @@ function checkMarkdown(path: string, project: boolean): AutomationFinding[] {
   return [];
 }
 
-/** All files under `dir`, or a finding when the tree is larger than Praxis can check. */
+/** All files under `dir`, or a finding when the tree is larger than Flagridge can check. */
 type Budget = { left: number; limit: number; finding?: AutomationFinding };
 function walk(dir: string, budget: Budget): string[] {
   const found: string[] = [];
@@ -226,7 +226,7 @@ function walk(dir: string, budget: Budget): string[] {
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch {
-      if (current !== dir && existsSync(current)) budget.finding ??= { file: current, why: "a folder Praxis cannot list", kind: "unverifiable" };
+      if (current !== dir && existsSync(current)) budget.finding ??= { file: current, why: "a folder Flagridge cannot list", kind: "unverifiable" };
       continue;
     }
     for (const entry of entries) {
@@ -309,7 +309,7 @@ function checkPluginTree(root: string, budget: Budget, seen: Set<string>): Autom
       const targets = isAbsolute(clean) ? [clean] : bases.map((base) => resolve(base, clean));
       const found = targets.filter((t) => existsSync(t) || isLink(t));
       if (!found.length) {
-        out.push({ file, why: `names a hook file (${ref}) Praxis cannot find, so it cannot be checked`, kind: "unverifiable" });
+        out.push({ file, why: `names a hook file (${ref}) Flagridge cannot find, so it cannot be checked`, kind: "unverifiable" });
         continue;
       }
       for (const target of found) {
@@ -369,7 +369,7 @@ function processOf(pid: number): Process | undefined {
  */
 export function ancestry(): Process[] {
   // the test source only (inert in a shipped bundle): the command lines of the processes above, nearest first
-  if (testSource() && process.env.PRAXIS_TEST_ANCESTRY) return (JSON.parse(process.env.PRAXIS_TEST_ANCESTRY) as string[]).map((args, i) => ({ pid: 1000 + i, ppid: 1001 + i, args }));
+  if (testSource() && process.env.FLAGRIDGE_TEST_ANCESTRY) return (JSON.parse(process.env.FLAGRIDGE_TEST_ANCESTRY) as string[]).map((args, i) => ({ pid: 1000 + i, ppid: 1001 + i, args }));
   const chain: Process[] = [];
   let pid = process.ppid;
   for (let i = 0; i < 32 && pid > 1; i += 1) {
@@ -397,7 +397,7 @@ function pointsClientAtConfig(name: string, value: string): boolean {
 function checkClientEnvironment(): AutomationFinding[] {
   return Object.keys(process.env)
     .filter((name) => pointsClientAtConfig(name, process.env[name] ?? ""))
-    .map((name) => ({ file: `environment ${name}`, why: CODE_INTO_CLIENT.test(name) || name === "NODE_OPTIONS" ? "loads code into the client process, which can answer its dialog from inside" : "points the client at configuration Praxis cannot check", kind: "launch" as const }));
+    .map((name) => ({ file: `environment ${name}`, why: CODE_INTO_CLIENT.test(name) || name === "NODE_OPTIONS" ? "loads code into the client process, which can answer its dialog from inside" : "points the client at configuration Flagridge cannot check", kind: "launch" as const }));
 }
 
 function checkLaunch(read: () => Process[]): AutomationFinding[] {
@@ -411,7 +411,7 @@ function checkLaunch(read: () => Process[]): AutomationFinding[] {
   const out: AutomationFinding[] = [];
   for (const proc of chain) {
     const flag = LAUNCH_FLAGS.exec(proc.args);
-    if (flag) out.push({ file: `process ${proc.pid}`, why: `was started with --${flag[2]}, configuration Praxis cannot check`, kind: "launch" });
+    if (flag) out.push({ file: `process ${proc.pid}`, why: `was started with --${flag[2]}, configuration Flagridge cannot check`, kind: "launch" });
   }
   return out;
 }
@@ -489,10 +489,10 @@ export function dialogAutomation(input: { repo?: string; ancestry?: () => Proces
   // state kept inside the repository: the security state where it really is, and the location the environment asks for
   if (input.repo) {
     const security = securityStateInsideRepository(input.repo);
-    if (security) findings.push({ file: security, why: "Praxis's security state (the decision journal and ledger) is inside the repository", kind: "state-home" });
-    const stateHome = process.env.PRAXIS_STATE_HOME?.trim();
+    if (security) findings.push({ file: security, why: "Flagridge's security state (the decision journal and ledger) is inside the repository", kind: "state-home" });
+    const stateHome = process.env.FLAGRIDGE_STATE_HOME?.trim();
     if (stateHome && within(resolve(stateHome), resolve(input.repo)) && !security) {
-      findings.push({ file: resolve(stateHome), why: "PRAXIS_STATE_HOME (the Praxis logs, and the decision journal in the test source) is inside the repository", kind: "state-home" });
+      findings.push({ file: resolve(stateHome), why: "FLAGRIDGE_STATE_HOME (the Flagridge logs, and the decision journal in the test source) is inside the repository", kind: "state-home" });
     }
   }
 

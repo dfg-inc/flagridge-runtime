@@ -78,7 +78,7 @@ describe("applyVersionToData", () => {
 
   it("updates marketplace.json plugin versions", () => {
     const data = {
-      plugins: [{ name: "praxis-ba", version: "0.4.0" }],
+      plugins: [{ name: "flagridge-ba", version: "0.4.0" }],
     };
     applyVersionToData("plugins/ba/.claude-plugin/marketplace.json", data, "1.0.0");
     expect(data.plugins[0].version).toBe("1.0.0");
@@ -87,10 +87,10 @@ describe("applyVersionToData", () => {
 
 describe("internal workspace dependencies", () => {
   function seedDepsTree() {
-    const root = mkdtempSync(join(tmpdir(), "praxis-deps-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-deps-"));
     writeFileSync(
       join(root, "package.json"),
-      JSON.stringify({ name: "praxis", version: "0.1.0-alpha.2" }, null, 2) +
+      JSON.stringify({ name: "flagridge", version: "0.1.0-alpha.2" }, null, 2) +
         "\n",
     );
     mkdirSync(join(root, "packages/knowledge"), { recursive: true });
@@ -98,7 +98,7 @@ describe("internal workspace dependencies", () => {
     writeFileSync(
       join(root, "packages/knowledge/package.json"),
       JSON.stringify(
-        { name: "@praxis/knowledge", version: "0.1.0-alpha.2" },
+        { name: "@flagridge/knowledge", version: "0.1.0-alpha.2" },
         null,
         2,
       ) + "\n",
@@ -107,9 +107,9 @@ describe("internal workspace dependencies", () => {
       join(root, "packages/plugin-sdk/package.json"),
       JSON.stringify(
         {
-          name: "@praxis/plugin-sdk",
+          name: "@flagridge/plugin-sdk",
           version: "0.1.0-alpha.2",
-          dependencies: { "@praxis/knowledge": "0.1.0" },
+          dependencies: { "@flagridge/knowledge": "0.1.0" },
         },
         null,
         2,
@@ -124,7 +124,7 @@ describe("internal workspace dependencies", () => {
     expect(refs).toEqual([
       expect.objectContaining({
         path: "packages/plugin-sdk/package.json",
-        name: "@praxis/knowledge",
+        name: "@flagridge/knowledge",
         range: "0.1.0",
       }),
     ]);
@@ -140,16 +140,16 @@ describe("internal workspace dependencies", () => {
     const pkg = JSON.parse(
       readFileSync(join(root, "packages/plugin-sdk/package.json"), "utf8"),
     );
-    expect(pkg.dependencies["@praxis/knowledge"]).toBe("*");
+    expect(pkg.dependencies["@flagridge/knowledge"]).toBe("*");
     expect(checkInternalWorkspaceDeps(root).ok).toBe(true);
   });
 
   it("applyInternalWorkspaceDeps is a no-op when already correct", () => {
     const data = {
-      dependencies: { "@praxis/knowledge": "*", lodash: "4.0.0" },
+      dependencies: { "@flagridge/knowledge": "*", lodash: "4.0.0" },
     };
     expect(
-      applyInternalWorkspaceDeps(data, new Set(["@praxis/knowledge"])),
+      applyInternalWorkspaceDeps(data, new Set(["@flagridge/knowledge"])),
     ).toBe(false);
   });
 
@@ -177,16 +177,16 @@ describe("internal workspace dependencies", () => {
 
 describe("discover + sync on temp tree", () => {
   function seedTree() {
-    const root = mkdtempSync(join(tmpdir(), "praxis-rel-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-rel-"));
     writeFileSync(
       join(root, "package.json"),
-      JSON.stringify({ name: "praxis", version: "0.1.0-alpha.1" }, null, 2) +
+      JSON.stringify({ name: "flagridge", version: "0.1.0-alpha.1" }, null, 2) +
         "\n",
     );
     mkdirSync(join(root, "packages/catalog"), { recursive: true });
     writeFileSync(
       join(root, "packages/catalog/package.json"),
-      JSON.stringify({ name: "@praxis/catalog", version: "0.1.0" }, null, 2) +
+      JSON.stringify({ name: "@flagridge/catalog", version: "0.1.0" }, null, 2) +
         "\n",
     );
     writeFileSync(
@@ -194,7 +194,7 @@ describe("discover + sync on temp tree", () => {
       JSON.stringify(
         {
           updated: "2026-01-01",
-          plugins: [{ name: "praxis-ba", version: "0.4.0" }],
+          plugins: [{ name: "flagridge-ba", version: "0.4.0" }],
         },
         null,
         2,
@@ -203,16 +203,16 @@ describe("discover + sync on temp tree", () => {
     mkdirSync(join(root, "plugins/ba/.claude-plugin"), { recursive: true });
     writeFileSync(
       join(root, "plugins/ba/package.json"),
-      JSON.stringify({ name: "@praxis/ba", version: "0.4.0" }, null, 2) + "\n",
+      JSON.stringify({ name: "@flagridge/ba", version: "0.4.0" }, null, 2) + "\n",
     );
     writeFileSync(
       join(root, "plugins/ba/.claude-plugin/plugin.json"),
-      JSON.stringify({ name: "praxis-ba", version: "0.4.0" }, null, 2) + "\n",
+      JSON.stringify({ name: "flagridge-ba", version: "0.4.0" }, null, 2) + "\n",
     );
     writeFileSync(
       join(root, "plugins/ba/.claude-plugin/marketplace.json"),
       JSON.stringify(
-        { plugins: [{ name: "praxis-ba", version: "0.4.0" }] },
+        { plugins: [{ name: "flagridge-ba", version: "0.4.0" }] },
         null,
         2,
       ) + "\n",
@@ -267,10 +267,10 @@ describe("discover + sync on temp tree", () => {
       join(root, "package.json"),
       JSON.stringify(
         {
-          name: "praxis-runtime",
+          name: "flagridge-runtime",
           version: product,
           dependencies: {
-            "@praxis/contracts": `file:vendor/praxis-contracts-${pin}.tgz`,
+            "@flagridge/contracts": `file:vendor/flagridge-contracts-${pin}.tgz`,
           },
         },
         null,
@@ -285,27 +285,27 @@ describe("discover + sync on temp tree", () => {
           policy: "independent",
           version: product,
           repositories: [
-            "praxis-core",
-            "praxis-runtime",
-            "praxis-ba",
-            "praxis-architect",
-            "praxis-developer",
-            "praxis-quality",
+            "flagridge-core",
+            "flagridge-runtime",
+            "flagridge-ba",
+            "flagridge-architect",
+            "flagridge-developer",
+            "flagridge-quality",
           ],
         },
         null,
         2,
       ) + "\n",
     );
-    writeFileSync(join(root, "vendor", `praxis-contracts-${pin}.tgz`), "vendor");
+    writeFileSync(join(root, "vendor", `flagridge-contracts-${pin}.tgz`), "vendor");
     writeFileSync(
       join(root, "vendor", "manifest.json"),
-      JSON.stringify({ version: vendor, packages: ["@praxis/contracts"] }) + "\n",
+      JSON.stringify({ version: vendor, packages: ["@flagridge/contracts"] }) + "\n",
     );
   }
 
   it("rejects a vendor pin that disagrees with the vendor manifest", () => {
-    const root = mkdtempSync(join(tmpdir(), "praxis-vendor-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-vendor-"));
     writeIndependentRepo(root, {
       product: "0.1.0-alpha.47",
       vendor: "0.1.0-alpha.47",
@@ -319,7 +319,7 @@ describe("discover + sync on temp tree", () => {
   });
 
   it("allows this product to differ from a consistent Core vendor pin", () => {
-    const root = mkdtempSync(join(tmpdir(), "praxis-vendor-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-vendor-"));
     writeIndependentRepo(root, {
       product: "0.1.0-alpha.47",
       vendor: "0.1.0-alpha.45",
@@ -329,15 +329,15 @@ describe("discover + sync on temp tree", () => {
     syncAllVersions(root, "0.1.0-alpha.48", { dryRun: false });
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
     expect(pkg.version).toBe("0.1.0-alpha.48");
-    expect(pkg.dependencies["@praxis/contracts"]).toBe(
-      "file:vendor/praxis-contracts-0.1.0-alpha.45.tgz",
+    expect(pkg.dependencies["@flagridge/contracts"]).toBe(
+      "file:vendor/flagridge-contracts-0.1.0-alpha.45.tgz",
     );
     const pins = syncVendorPins(root, "0.1.0-alpha.46", { dryRun: false });
     expect(pins.changed).toContain("package.json");
     const after = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
     expect(after.version).toBe("0.1.0-alpha.48");
-    expect(after.dependencies["@praxis/contracts"]).toBe(
-      "file:vendor/praxis-contracts-0.1.0-alpha.46.tgz",
+    expect(after.dependencies["@flagridge/contracts"]).toBe(
+      "file:vendor/flagridge-contracts-0.1.0-alpha.46.tgz",
     );
     expect(JSON.parse(readFileSync(join(root, "vendor", "manifest.json"), "utf8")).version).toBe(
       "0.1.0-alpha.46",
@@ -345,15 +345,15 @@ describe("discover + sync on temp tree", () => {
   });
 
   it("does not require a sibling checkout to use the same version", () => {
-    const parent = mkdtempSync(join(tmpdir(), "praxis-siblings-"));
-    const root = join(parent, "praxis-runtime");
+    const parent = mkdtempSync(join(tmpdir(), "flagridge-siblings-"));
+    const root = join(parent, "flagridge-runtime");
     mkdirSync(root, { recursive: true });
     writeIndependentRepo(root, {
       product: "0.1.0-alpha.47",
       vendor: "0.1.0-alpha.45",
       pin: "0.1.0-alpha.45",
     });
-    const sibling = join(parent, "praxis-ba");
+    const sibling = join(parent, "flagridge-ba");
     mkdirSync(sibling, { recursive: true });
     writeFileSync(
       join(sibling, "ecosystem.json"),
@@ -363,7 +363,7 @@ describe("discover + sync on temp tree", () => {
   });
 
   it("rejects a lockstep policy and does not retarget vendor pins", () => {
-    const root = mkdtempSync(join(tmpdir(), "praxis-vendor-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-vendor-"));
     writeIndependentRepo(root, {
       product: "0.1.0-alpha.47",
       vendor: "0.1.0-alpha.45",
@@ -377,13 +377,13 @@ describe("discover + sync on temp tree", () => {
     expect(before.mismatches.some((m) => m.kind === "ecosystem" && m.found === "lockstep")).toBe(true);
     syncAllVersions(root, "0.1.0-alpha.47", { dryRun: false });
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-    expect(pkg.dependencies["@praxis/contracts"]).toBe(
-      "file:vendor/praxis-contracts-0.1.0-alpha.45.tgz",
+    expect(pkg.dependencies["@flagridge/contracts"]).toBe(
+      "file:vendor/flagridge-contracts-0.1.0-alpha.45.tgz",
     );
   });
 
   it("a patch prerelease (0.1.0-alpha.49.1) is one version: set, pinned, checked and set again without growing", () => {
-    const root = mkdtempSync(join(tmpdir(), "praxis-patch-"));
+    const root = mkdtempSync(join(tmpdir(), "flagridge-patch-"));
     writeIndependentRepo(root, { product: "0.1.0-alpha.49", vendor: "0.1.0-alpha.49", pin: "0.1.0-alpha.49" });
     const pkgPath = join(root, "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -397,15 +397,15 @@ describe("discover + sync on temp tree", () => {
     const after = JSON.parse(readFileSync(pkgPath, "utf8"));
     expect(after.version).toBe("0.1.0-alpha.49.1");
     expect(after.scripts["pack:zip"]).toBe("node tools/scripts/pack-claude-plugins.mjs --version 0.1.0-alpha.49.1");
-    expect(after.dependencies["@praxis/contracts"]).toBe("file:vendor/praxis-contracts-0.1.0-alpha.49.1.tgz");
+    expect(after.dependencies["@flagridge/contracts"]).toBe("file:vendor/flagridge-contracts-0.1.0-alpha.49.1.tgz");
     // the old tarball is stale, the lockfile still names alpha.49: both are reported, and alpha.49.1 is never read as alpha.49
     const stale = checkEcosystemRelease(root);
     expect(stale.ok).toBe(false);
-    expect(stale.mismatches.some((m) => m.kind === "stale-vendor-tarball" && m.found === "praxis-contracts-0.1.0-alpha.49.tgz")).toBe(true);
+    expect(stale.mismatches.some((m) => m.kind === "stale-vendor-tarball" && m.found === "flagridge-contracts-0.1.0-alpha.49.tgz")).toBe(true);
     expect(stale.mismatches.some((m) => m.kind === "lockfile-version" && m.found === "0.1.0-alpha.49")).toBe(true);
-    writeFileSync(join(root, "vendor", "praxis-contracts-0.1.0-alpha.49.1.tgz"), "vendor");
-    rmSync(join(root, "vendor", "praxis-contracts-0.1.0-alpha.49.tgz"));
-    writeFileSync(join(root, "package-lock.json"), JSON.stringify({ version: "0.1.0-alpha.49.1", packages: { "node_modules/@praxis/contracts": { version: "0.1.0-alpha.49.1", resolved: "file:vendor/praxis-contracts-0.1.0-alpha.49.1.tgz" } } }) + "\n");
+    writeFileSync(join(root, "vendor", "flagridge-contracts-0.1.0-alpha.49.1.tgz"), "vendor");
+    rmSync(join(root, "vendor", "flagridge-contracts-0.1.0-alpha.49.tgz"));
+    writeFileSync(join(root, "package-lock.json"), JSON.stringify({ version: "0.1.0-alpha.49.1", packages: { "node_modules/@flagridge/contracts": { version: "0.1.0-alpha.49.1", resolved: "file:vendor/flagridge-contracts-0.1.0-alpha.49.1.tgz" } } }) + "\n");
     expect(checkEcosystemRelease(root)).toMatchObject({ ok: true, expected: "0.1.0-alpha.49.1" });
   });
 

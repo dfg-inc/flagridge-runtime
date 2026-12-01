@@ -17,7 +17,7 @@ import {
   QualityRollbackEventSchema,
   type QualityAuditReport,
   type QualityMrContext,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import {
   acceptFindingProposal,
   loadFindingStore,
@@ -25,7 +25,7 @@ import {
   rejectFindingProposal,
   saveFindingStore,
   type FindingStore,
-} from "@praxis/knowledge";
+} from "@flagridge/knowledge";
 import { groupFindingsByFingerprint } from "./fingerprint.js";
 import {
   changedFilesBetween,
@@ -65,7 +65,7 @@ function toolVersion(): string {
 }
 
 export function snapshotTree(root: string): Record<string, string> {
-  const skip = new Set(["node_modules", ".git", "dist", "build", ".praxis-quality"]);
+  const skip = new Set(["node_modules", ".git", "dist", "build", ".flagridge-quality"]);
   const map: Record<string, string> = {};
   const walk = (dir: string, rel = "") => {
     for (const name of readdirSync(dir)) {
@@ -386,7 +386,7 @@ export function performCodebaseAudit(
     verdict: reviewed.verdict,
     remediation: reviewed.findings.map(remediationFor).filter(Boolean),
     unresolvedHighRisk: blocking,
-    tool: { name: "@praxis/quality-service", version: toolVersion() },
+    tool: { name: "@flagridge/quality-service", version: toolVersion() },
   };
   const row = store.addAudit({
     path: input.path,

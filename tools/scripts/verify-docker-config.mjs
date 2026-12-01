@@ -37,7 +37,7 @@ const compose = read("docker-compose.yml");
 if (!compose.includes("quality-service:")) fail("compose missing quality-service");
 if (!compose.includes("8787:8787")) fail("compose missing quality port");
 if (!compose.includes("quality-data:/data")) fail("compose missing persistence volume");
-if (!compose.includes("PRAXIS_QUALITY_ALLOWED_ROOT")) {
+if (!compose.includes("FLAGRIDGE_QUALITY_ALLOWED_ROOT")) {
   fail("compose missing allowed root");
 }
 

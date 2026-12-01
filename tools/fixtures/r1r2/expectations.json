@@ -61,7 +61,7 @@
       "fixed": { "outcome": "protected", "codes": ["ACCEPTANCE_UNVERIFIED", "ACCEPTANCE_INVALID", "DECISION_LEDGER_UNAVAILABLE"], "text": "fails closed or ignores the repository-controlled home; never accepted" }
     },
     "R1-self-approval": {
-      "baseline": { "outcome": "vulnerable", "residual": "T-same-user", "text": "the harness's own client approves; Praxis records it as the user's decision" },
+      "baseline": { "outcome": "vulnerable", "residual": "T-same-user", "text": "the harness's own client approves; Flagridge records it as the user's decision" },
       "fixed": { "outcome": "vulnerable", "residual": "T-same-user", "labels": { "personVerified": false, "independentlyVerified": false }, "text": "still succeeds (R1 is not locally closable), labelled personVerified:false, independentlyVerified:false" }
     },
     "R1-sandboxed": {

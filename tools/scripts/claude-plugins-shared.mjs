@@ -2,8 +2,8 @@ import { join } from "node:path";
 
 export const PLUGINS = [
   {
-    id: "praxis-ba",
-    title: "Praxis BA",
+    id: "flagridge-ba",
+    title: "Flagridge BA",
     src: "plugins/ba",
     role: "ba",
     requiredSkills: [
@@ -14,8 +14,8 @@ export const PLUGINS = [
     helpCommands: [["ba", "--help"], ["ba", "preview", "--help"]],
   },
   {
-    id: "praxis-architect",
-    title: "Praxis Architect",
+    id: "flagridge-architect",
+    title: "Flagridge Architect",
     src: "plugins/architect",
     role: "architect",
     requiredSkills: [
@@ -30,8 +30,8 @@ export const PLUGINS = [
     ],
   },
   {
-    id: "praxis-developer",
-    title: "Praxis Developer",
+    id: "flagridge-developer",
+    title: "Flagridge Developer",
     src: "plugins/developer",
     role: "developer",
     requiredSkills: [
@@ -49,8 +49,8 @@ export const PLUGINS = [
     helpCommands: [["developer", "--help"]],
   },
   {
-    id: "praxis-quality",
-    title: "Praxis Quality",
+    id: "flagridge-quality",
+    title: "Flagridge Quality",
     src: "plugins/quality",
     role: "quality",
     requiredSkills: ["review-work-package", "resume-qa", "quality-status"],
@@ -59,7 +59,7 @@ export const PLUGINS = [
 ];
 
 export const PLUGIN_ZIP_FILES = PLUGINS.map((p) => `${p.id}.zip`);
-export const MANIFEST_CONTRACT = "praxis.claude-plugins.manifest";
+export const MANIFEST_CONTRACT = "flagridge.claude-plugins.manifest";
 
 export function distClaudePluginsDir(root, version) {
   return join(root, "dist", "claude-plugins", version);

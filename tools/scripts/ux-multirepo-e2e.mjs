@@ -27,7 +27,7 @@ const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, hostedCleanEnv, parseDoctorEnvelope, versionNegotiationLegacy } = await import("./official-mcp-client.mjs");
 const { lastOpenedLink } = await import("./test-browser.mjs");
 const dist = await packClaudeExtension(version);
-const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), mkdtempSync(join(tmpdir(), "praxis-mr-")));
+const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), mkdtempSync(join(tmpdir(), "flagridge-mr-")));
 
 let checks = 0;
 const log = [];
@@ -46,7 +46,7 @@ const eq = (a, b, msg) => check(JSON.stringify(a) === JSON.stringify(b), `${msg}
 
 const sessions = [];
 async function open(elicit) {
-  const s = await connectOfficialMcp({ command: process.execPath, args: extracted.args, cwd: extracted.dest, env: { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, PRAXIS_SKIP_DOTENV: "1", PRAXIS_TEST_REVIEW_NO_BROWSER: "1" }, versionNegotiation: versionNegotiationLegacy(), elicit, timeoutMs: 20_000, clientVersion: version });
+  const s = await connectOfficialMcp({ command: process.execPath, args: extracted.args, cwd: extracted.dest, env: { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, FLAGRIDGE_SKIP_DOTENV: "1", FLAGRIDGE_TEST_REVIEW_NO_BROWSER: "1" }, versionNegotiation: versionNegotiationLegacy(), elicit, timeoutMs: 20_000, clientVersion: version });
   sessions.push(s);
   return s;
 }
@@ -55,7 +55,7 @@ const approve = async () => ({ action: "accept", content: { decision: "approve" 
 
 // --- three independent repositories ------------------------------------------------------------------------------------
 function gitRepo(name, files) {
-  const dir = mkdtempSync(join(tmpdir(), `praxis-mr-${name}-`));
+  const dir = mkdtempSync(join(tmpdir(), `flagridge-mr-${name}-`));
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), content);
@@ -72,29 +72,29 @@ const filesOfLastCommit = (dir) => git(dir, "show", "--name-only", "--format=", 
 const backend = gitRepo("backend", { "package.json": '{"type":"module"}\n', "orders.js": 'export const orders = [{ number: "A-1", customer: "Acme", status: "new" }, { number: "B-2", customer: "Globex", status: "paid" }];\nexport function listOrders() { return orders; }\n' });
 const web = gitRepo("web", { "package.json": '{"type":"module","dependencies":{"react":"18.0.0"}}\n', "src/index.css": ":root{--color-primary:#0b6bcb;--radius:6px}\n", "src/pages/Orders.jsx": "export const Orders = () => null;\n" });
 const mobile = gitRepo("mobile", { "package.json": '{"type":"module","dependencies":{"react-native":"0.74.0"}}\n', "src/screens/Orders.js": "export const Orders = () => null;\n" });
-const repo = mkdtempSync(join(tmpdir(), "praxis-mr-workspace-"));
-const stateOf = (id) => JSON.parse(readFileSync(join(repo, ".praxis", "workflow", "items", `${id}.json`), "utf8"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-mr-workspace-"));
+const stateOf = (id) => JSON.parse(readFileSync(join(repo, ".flagridge", "workflow", "items", `${id}.json`), "utf8"));
 
 const agent = await open(approve);
 async function must(command, wi) {
   const extra = wi ? { workItemId: wi } : {};
-  const p = await call(agent, "praxis_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
+  const p = await call(agent, "flagridge_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
   check(p.ok, `${command.action} preview: ${p.code} ${JSON.stringify(p.errors)}`);
-  const a = await call(agent, "praxis_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
+  const a = await call(agent, "flagridge_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
   check(a.ok, `${command.action}: ${a.code} ${JSON.stringify(a.errors)}`);
   return a;
 }
 async function userSave(view, wi, payload) {
-  const r = await call(agent, "praxis_review_render", { repo, view, workItemId: wi });
+  const r = await call(agent, "flagridge_review_render", { repo, view, workItemId: wi });
   check(r.ok, `render ${view}`);
   const secret = lastOpenedLink();
   const html = await (await fetch(secret)).text();
-  const data = JSON.parse(html.match(/<script type="application\/json" id="praxis-data">([\s\S]*?)<\/script>/)[1]);
-  const res = await fetch(`${secret.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(secret).origin, "x-praxis-review-token": data.token }, body: JSON.stringify({ contract: "praxis.review.submission", version: 1, reviewId: data.reviewId, view, workItemId: wi, baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, ...payload }) });
+  const data = JSON.parse(html.match(/<script type="application\/json" id="flagridge-data">([\s\S]*?)<\/script>/)[1]);
+  const res = await fetch(`${secret.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(secret).origin, "x-flagridge-review-token": data.token }, body: JSON.stringify({ contract: "flagridge.review.submission", version: 1, reviewId: data.reviewId, view, workItemId: wi, baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, ...payload }) });
   const handover = await res.json();
   check(res.status === 200 && handover.handedOver === true && handover.applied === 0, `save ${view}: ${res.status} ${JSON.stringify(handover)}`);
   // the page records nothing: the agent applies what it handed over and the client's dialog shows exactly those decisions
-  const applied = await call(agent, "praxis_review_apply", { repo, fromPage: true, workItemId: wi, view, confirmation: "YES" });
+  const applied = await call(agent, "flagridge_review_apply", { repo, fromPage: true, workItemId: wi, view, confirmation: "YES" });
   check(applied.ok && applied.data.conflicts.length === 0, `apply ${view}: ${applied.code} ${JSON.stringify(applied.errors ?? applied.data)}`);
   return applied.data;
 }
@@ -103,7 +103,7 @@ async function userSave(view, wi, payload) {
 const wi = (await must({ action: "open", projectId: "orders", title: "Order search on web and mobile", request: "Managers search orders by number on web and mobile; one backend", mode: "guided" })).data.workItemId;
 for (const [id, name, role, path] of [["api", "Orders API", "backend", backend], ["web", "Orders web", "web frontend", web], ["mobile", "Orders mobile", "mobile app", mobile]]) {
   await must({ action: "register-repository", repository: { id, name, role, localPath: path } }, wi);
-  const inspected = await call(agent, "praxis_repository_inspect", { repo, repositoryId: id, workItemId: wi });
+  const inspected = await call(agent, "flagridge_repository_inspect", { repo, repositoryId: id, workItemId: wi });
   check(inspected.ok, `inspect ${id}`);
 }
 await must({ action: "add-requirement", id: "REQ-ORD-001", statement: "Managers can search orders by number on web and on mobile, served by one backend", acceptanceCriteria: ["The backend returns orders matching a number", "The web page shows the matching orders", "The mobile screen shows the matching orders"] }, wi);
@@ -125,13 +125,13 @@ await must({ action: "advance-phase", to: "stories_review" }, wi);
 await userSave("stories", wi, { stories: { items: [], stories: ["US-ORD-001", "US-ORD-002", "US-ORD-003"].map((id) => ({ storyId: id, revision: 1, acceptAll: true })), accept: true } });
 eq(stateOf(wi).phaseAcceptance.stories_review?.via, "approved", "stories accepted by the user's save, approved in the dialog");
 // reviewing the stories and confirming their behaviour are two decisions: the gate wants every story confirmed (the client's dialog answers)
-const storyView = (await call(agent, "praxis_workflow_inspect", { repo, workItemId: wi, view: "stories" })).data.stories;
+const storyView = (await call(agent, "flagridge_workflow_inspect", { repo, workItemId: wi, view: "stories" })).data.stories;
 for (const st of storyView) await must({ action: "confirm-story", id: st.id, revision: st.revision, contentFingerprint: st.contentFingerprint }, wi);
 await must({ action: "advance-phase", to: "architecture" }, wi);
 step("BA: requirements, prototype, plan and stories accepted by the user (page saves); stories carry repositories and services from the plan");
 
 // ===== Architect ========================================================================================================
-const found = (await call(agent, "praxis_frontend_discover", { repo, repositoryId: "web", workItemId: wi })).data;
+const found = (await call(agent, "flagridge_frontend_discover", { repo, repositoryId: "web", workItemId: wi })).data;
 eq(found.styles.colors.primary, "#0b6bcb", "the web repository's own css supplies the prototype styles");
 check(found.screenCandidates.includes("src/pages/Orders.jsx"), "its screens are found");
 const heads = Object.fromEntries(stateOf(wi).repositories.map((r) => [r.id, r.inspection.headSha]));
@@ -144,14 +144,14 @@ await must(svc("svc-api", "api", "api", []), wi);
 await must(svc("svc-web", "web", "frontend", ["svc-api"]), wi);
 await must(svc("svc-mobile", "mobile", "frontend", ["svc-api"]), wi);
 await must({ action: "set-contract", contract: { id: "C-ORDERS", name: "Orders search", providerServiceId: "svc-api", consumerServiceIds: ["svc-web", "svc-mobile"], schemaRef: "openapi.json#/paths/~1orders", requirementIds: ["REQ-ORD-001"], storyIds: ["US-ORD-001"], status: "proposed" } }, wi);
-const agentAgrees = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "set-contract", contract: { id: "C-ORDERS", name: "Orders search", providerServiceId: "svc-api", consumerServiceIds: ["svc-web", "svc-mobile"], status: "agreed" } }) });
+const agentAgrees = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "set-contract", contract: { id: "C-ORDERS", name: "Orders search", providerServiceId: "svc-api", consumerServiceIds: ["svc-web", "svc-mobile"], status: "agreed" } }) });
 check(!agentAgrees.ok && agentAgrees.code === "USER_DECISION_REQUIRED", "the agent cannot agree its own contract");
-const blockedDev = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "development" }) });
+const blockedDev = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "development" }) });
 check(!blockedDev.ok && blockedDev.code === "PHASE_GATE" && /not agreed by the user/.test(blockedDev.errors.join()), "development waits for the user's agreement of the contract");
 await userSave("contracts", wi, { contracts: { agree: ["C-ORDERS"] } });
 eq(stateOf(wi).contracts[0].status, "agreed", "the user agreed the contract on the contracts page");
 await must({ action: "advance-phase", to: "development" }, wi);
-const overview = (await call(agent, "praxis_repository_brief", { repo, workItemId: wi })).data;
+const overview = (await call(agent, "flagridge_repository_brief", { repo, workItemId: wi })).data;
 eq(overview.order.order[0], "svc-api", "the backend is implemented first");
 check(overview.progress.every((p) => !p.entered), "nothing is marked done before anyone worked");
 step("Architect: three repositories registered and read by the Runtime, services with cross-repository dependencies, an agreed contract, order api -> web/mobile");
@@ -159,7 +159,7 @@ step("Architect: three repositories registered and read by the Runtime, services
 // ===== Developer: real code in each repository ============================================================================
 const before = { api: commitsOf(backend), web: commitsOf(web), mobile: commitsOf(mobile) };
 async function implement(rid, dir, files, implId, serviceId) {
-  const brief = (await call(agent, "praxis_repository_brief", { repo, workItemId: wi, repositoryId: rid })).data.brief;
+  const brief = (await call(agent, "flagridge_repository_brief", { repo, workItemId: wi, repositoryId: rid })).data.brief;
   check(brief.services.some((s) => s.id === serviceId), `brief for ${rid} lists ${serviceId}`);
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -190,7 +190,7 @@ const after = { api: commitsOf(backend), web: commitsOf(web), mobile: commitsOf(
 for (const k of ["api", "web", "mobile"]) eq(after[k].length, before[k].length + 1, `${k} got exactly one commit`);
 eq(filesOfLastCommit(backend), ["openapi.json", "orders.js", "orders.test.js"], "the backend commit touches only backend files");
 eq(filesOfLastCommit(mobile), ["src/client.js", "src/client.test.js"], "the mobile commit touches only mobile files");
-const prog = Object.fromEntries((await call(agent, "praxis_repository_brief", { repo, workItemId: wi })).data.progress.map((p) => [p.repositoryId, p]));
+const prog = Object.fromEntries((await call(agent, "flagridge_repository_brief", { repo, workItemId: wi })).data.progress.map((p) => [p.repositoryId, p]));
 check(prog.api.entered && prog.web.entered && prog.mobile.entered, "all three repositories are entered, each by its own record");
 step("Developer: real code, tests and a commit in each repository; each commit touches only its repository; implementation records point at real files");
 
@@ -212,9 +212,9 @@ eq(first.out, { api: true, web: true, mobile: false }, "Quality's executed contr
 const scenarios = (res, rerun) => [["US-ORD-001", "api", "svc-api", "orders.js"], ["US-ORD-002", "web", "svc-web", "src/client.js"], ["US-ORD-003", "mobile", "svc-mobile", "src/client.js"]].map(([sid, k, svcId, path]) => ({ storyId: sid, storyRevision: 1, requirementId: "REQ-ORD-001", acceptanceCriterionId: `${sid}-AC-01`, scenarioId: `${sid}-HAPPY-1`, kind: "happy", serviceId: svcId, repository: k, implementationPath: path, evidence: [`contract check ${rerun ? "rerun " : ""}output: ${JSON.stringify(res.out)}`], status: res.out[k] ? "PASS" : "FAIL", critical: true }));
 
 // Quality's contract check as a project adapter: the Runtime runs it in an isolated process, so its result is executed evidence (an agent's own record would only be attested)
-mkdirSync(join(repo, ".praxis", "quality"), { recursive: true });
+mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
 writeFileSync(
-  join(repo, ".praxis", "quality", "adapter.mjs"),
+  join(repo, ".flagridge", "quality", "adapter.mjs"),
   `export async function verify({ state, loadModule }) {
   const svc = Object.fromEntries(state.services.map((s) => [s.id, s]));
   const api = await loadModule(svc["svc-api"], "orders.js");
@@ -233,7 +233,7 @@ writeFileSync(
 await must({ action: "verify-stories", independentRerun: false }, wi);
 const failing = stateOf(wi).verdicts.filter((v) => v.scope === "feature").at(-1);
 eq(failing.verdict, "FAIL", "the feature verdict is FAIL while one repository fails the contract");
-const blocked = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "delivery" }) });
+const blocked = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "delivery" }) });
 check(!blocked.ok && blocked.code === "PHASE_GATE", "delivery is refused while the feature fails");
 step("Quality: executed a cross-repository contract check, found the mobile defect, recorded a FAIL feature verdict; delivery is refused");
 
@@ -254,7 +254,7 @@ await must({ action: "advance-phase", to: "quality" }, wi);
 // Quality verifies again, independently; the user confirms the stories in the dialog
 const second = contractCheck();
 eq(second.out, { api: true, web: true, mobile: true }, "the executed contract check now passes everywhere");
-const inspect = (await call(agent, "praxis_workflow_inspect", { repo, workItemId: wi, view: "stories" })).data;
+const inspect = (await call(agent, "flagridge_workflow_inspect", { repo, workItemId: wi, view: "stories" })).data;
 const fps = {};
 (function walk(v) {
   if (Array.isArray(v)) return v.forEach(walk);
@@ -265,18 +265,18 @@ const fps = {};
 })(inspect);
 check(Object.keys(fps).length === 3, `three story fingerprints: ${JSON.stringify(fps)}`);
 const noDialog = await open(undefined);
-const refused = await call(noDialog, "praxis_workflow_apply", { repo, workItemId: wi, command: JSON.stringify({ action: "confirm-story", id: "US-ORD-001", revision: 1, contentFingerprint: fps["US-ORD-001"] }), confirmation: "YES", previewFingerprint: "x" });
+const refused = await call(noDialog, "flagridge_workflow_apply", { repo, workItemId: wi, command: JSON.stringify({ action: "confirm-story", id: "US-ORD-001", revision: 1, contentFingerprint: fps["US-ORD-001"] }), confirmation: "YES", previewFingerprint: "x" });
 check(!refused.ok, "without a dialog a story cannot be confirmed");
 for (const id of ["US-ORD-001", "US-ORD-002", "US-ORD-003"]) {
   const command = { action: "confirm-story", id, revision: 1, contentFingerprint: fps[id] };
-  const p = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi, command: JSON.stringify(command) });
-  const a = await call(agent, "praxis_workflow_apply", { repo, workItemId: wi, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint });
+  const p = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi, command: JSON.stringify(command) });
+  const a = await call(agent, "flagridge_workflow_apply", { repo, workItemId: wi, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint });
   check(a.ok, `confirm ${id}: ${JSON.stringify(a.errors)}`);
 }
 await must({ action: "verify-stories", independentRerun: true }, wi);
 const verdicts = stateOf(wi).verdicts;
 check(verdicts.some((v) => v.scope === "feature" && v.verdict === "PASS" && !v.stale), `a current PASS feature verdict: ${JSON.stringify(verdicts.map((v) => [v.scope, v.verdict, v.stale]))}`);
-const gate = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "delivery" }) });
+const gate = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi, command: JSON.stringify({ action: "advance-phase", to: "delivery" }) });
 check(gate.ok, `delivery gate after a passing feature: ${JSON.stringify(gate.errors)}`);
 await must({ action: "advance-phase", to: "delivery" }, wi);
 step("Developer fixed only the mobile repository; Quality re-ran the contract independently; the user confirmed the stories in the dialog; feature PASS; delivery reached");
@@ -284,11 +284,11 @@ step("Developer fixed only the mobile repository; Quality re-ran the contract in
 // ===== switching tasks, going back, new session ===========================================================================
 const wi2 = (await must({ action: "open", projectId: "orders", title: "Invoice export", request: "Export invoices", mode: "guided" })).data.workItemId;
 await must({ action: "add-requirement", id: "REQ-INV-001", statement: "Export invoices", acceptanceCriteria: ["CSV has a header"] }, wi2);
-const status = (await call(agent, "praxis_workflow_status", { repo })).data;
+const status = (await call(agent, "flagridge_workflow_status", { repo })).data;
 check(/ask which to continue/.test(status.choose), "two work items: the agent is told to ask");
 eq(stateOf(wi).phase, "delivery", "the first work item is untouched by work on the second");
 await must({ action: "select-work-item", workItemId: wi });
-eq((await call(agent, "praxis_workflow_status", { repo })).data.workItemId, wi, "switching back selects the first item");
+eq((await call(agent, "flagridge_workflow_status", { repo })).data.workItemId, wi, "switching back selects the first item");
 // a requirement changes: return to BA, everything that depended on it goes stale, nothing is lost
 await must({ action: "return-to-phase", to: "requirements_review", reason: "the user wants search by customer too" }, wi);
 // the user had accepted this criterion: the rewording needs their approval in the dialog (the scripted client approves)
@@ -298,9 +298,9 @@ eq(changed.phase, "requirements_review", "back at the requirements review");
 check(changed.verdicts.filter((v) => v.requirementIds.includes("REQ-ORD-001")).every((v) => v.stale), "earlier verdicts no longer count");
 check(changed.stories.length === 3 && changed.implementationUnits.length >= 3, "implementation records and stories are kept");
 const fresh = await open(approve);
-const resumed = (await call(fresh, "praxis_session_start", { repo, role: "ba" })).data;
+const resumed = (await call(fresh, "flagridge_session_start", { repo, role: "ba" })).data;
 check(/ask which to continue/.test(resumed.resume.choose), "a new session is told to ask which work item");
-await call(fresh, "praxis_workflow_status", { repo, workItemId: wi }).then((r) => {
+await call(fresh, "flagridge_workflow_status", { repo, workItemId: wi }).then((r) => {
   eq(r.data.phase, "requirements_review", "a new session restores the stage");
   eq(r.data.briefing.repositories.map((x) => x.id).sort(), ["api", "mobile", "web"], "a new session restores the repositories");
   check(r.data.briefing.lastSessions.length > 0, "and the session notes");

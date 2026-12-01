@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { buildRepositoryBrief, gitEnv, implementationOrder, repositoryProgress, type WorkflowState } from "@praxis/contracts";
+import { buildRepositoryBrief, gitEnv, implementationOrder, repositoryProgress, type WorkflowState } from "@flagridge/contracts";
 import { discoverFrontend } from "./frontend-discover.js";
 import { applyRuntimeCommand, loadWorkflow } from "./workflow-store.js";
 

@@ -3,11 +3,11 @@
   "policy": "independent",
   "version": "0.1.0-alpha.49.3",
   "repositories": [
-    "praxis-core",
-    "praxis-runtime",
-    "praxis-ba",
-    "praxis-architect",
-    "praxis-developer",
-    "praxis-quality"
+    "flagridge-core",
+    "flagridge-runtime",
+    "flagridge-ba",
+    "flagridge-architect",
+    "flagridge-developer",
+    "flagridge-quality"
   ]
 }

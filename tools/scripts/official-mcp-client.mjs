@@ -59,14 +59,14 @@ function trackTemporaryRepository(repo) {
 export function hostedCleanEnv(home) {
   return {
     PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
-    PRAXIS_SKIP_DOTENV: "1",
+    FLAGRIDGE_SKIP_DOTENV: "1",
     HOME: home,
     TMPDIR: home,
     LANG: "C",
     NODE_ENV: "test",
     // Acceptance clients must never open a tab in the developer's browser. (A shipped Runtime takes no answer faster than
     // 1 s as the user's, whatever the environment says: the scripted client waits instead, see answerAfterMs.)
-    PRAXIS_APPROVAL_PAGE: "off",
+    FLAGRIDGE_APPROVAL_PAGE: "off",
   };
 }
 
@@ -97,7 +97,7 @@ export async function connectOfficialMcp({
   env,
   versionNegotiation,
   timeoutMs = MCP_STARTUP_BUDGET_MS,
-  clientName = "praxis-acceptance",
+  clientName = "flagridge-acceptance",
   clientVersion = "0.0.0",
   /**
    * Plays an MCP client that can show elicitation dialogs. `async (params) => ({ action, content })`; every request
@@ -195,7 +195,7 @@ export async function listAndDoctor(session, repo) {
   const listed = await session.client.listTools();
   const tools = listed.tools ?? [];
   const doctor = await session.client.callTool({
-    name: "praxis_doctor",
+    name: "flagridge_doctor",
     arguments: { repo },
   });
   return {

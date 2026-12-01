@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { fingerprintFor, reviewStamp, storyContentFingerprint, workStateStamp, type ApprovalRequest, type UserApprovalChannel } from "@praxis/contracts";
+import { fingerprintFor, reviewStamp, storyContentFingerprint, workStateStamp, type ApprovalRequest, type UserApprovalChannel } from "@flagridge/contracts";
 import { readDecisionLedger } from "./decision-ledger.js";
 import { sessionStart } from "./session-start.js";
 import { callTool } from "./tools.js";
@@ -13,13 +13,13 @@ import type { McpEnvelope } from "./workflow-test-helpers.js";
 /**
  * Regression tests for the independent review of R2 (0.1.0-alpha.49.3), through the Runtime: what the dialog showed is what the
  * ledger records (a file switched while the dialog is open is refused, with no record), a revision on another worktree leaves
- * this one's acceptances alone, a duplicated id never counts, and status reports the mode in force. PRAXIS_STATE_HOME (set by the
- * test setup) keeps every ledger out of the account's ~/.praxis.
+ * this one's acceptances alone, a duplicated id never counts, and status reports the mode in force. FLAGRIDGE_STATE_HOME (set by the
+ * test setup) keeps every ledger out of the account's ~/.flagridge.
  */
 
 beforeAll(() => {
-  process.env.PRAXIS_TEST_APPROVALS = "1";
-  expect(process.env.PRAXIS_STATE_HOME).toBeTruthy();
+  process.env.FLAGRIDGE_TEST_APPROVALS = "1";
+  expect(process.env.FLAGRIDGE_STATE_HOME).toBeTruthy();
 });
 
 const call = async (tool: string, repo: string, args: Record<string, unknown> = {}, channel?: UserApprovalChannel): Promise<McpEnvelope> =>
@@ -41,9 +41,9 @@ function dialog(during?: () => void) {
 
 async function record(repo: string, command: object, workItemId?: string, channel?: UserApprovalChannel): Promise<McpEnvelope> {
   const extra = workItemId ? { workItemId } : {};
-  const previewed = await call("praxis_workflow_preview", repo, { command: JSON.stringify(command), ...extra });
+  const previewed = await call("flagridge_workflow_preview", repo, { command: JSON.stringify(command), ...extra });
   if (!previewed.ok) return previewed;
-  return call("praxis_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint, ...extra }, channel);
+  return call("flagridge_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint, ...extra }, channel);
 }
 
 async function must(repo: string, command: object, workItemId?: string, channel?: UserApprovalChannel): Promise<McpEnvelope> {
@@ -53,24 +53,24 @@ async function must(repo: string, command: object, workItemId?: string, channel?
 }
 
 async function project(dir?: string, mode = "guided"): Promise<{ repo: string; id: string; item: string }> {
-  const repo = dir ?? mkdtempSync(join(tmpdir(), "praxis-review-fix-"));
+  const repo = dir ?? mkdtempSync(join(tmpdir(), "flagridge-review-fix-"));
   const opened = await must(repo, { action: "open", projectId: "orders", title: "Order list", request: "Managers view orders", mode }, undefined, mode === "classic" ? dialog().channel : undefined);
   const id = opened.data.workItemId as string;
   await must(repo, { action: "add-requirement", id: "REQ-ORD-001", statement: "Managers can view orders", acceptanceCriteria: ["The list shows all orders", "Each row shows the order number"] }, id);
-  return { repo, id, item: join(repo, ".praxis", "workflow", "items", `${id}.json`) };
+  return { repo, id, item: join(repo, ".flagridge", "workflow", "items", `${id}.json`) };
 }
 
 async function acceptAll(repo: string, id: string, channel: UserApprovalChannel): Promise<McpEnvelope> {
   const s = loadWorkflow(repo, id)!;
-  const submission = { contract: "praxis.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [], acceptAll: true } };
-  return call("praxis_review_apply", repo, { submission: JSON.stringify(submission), confirmation: "YES", workItemId: id }, channel);
+  const submission = { contract: "flagridge.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [], acceptAll: true } };
+  return call("flagridge_review_apply", repo, { submission: JSON.stringify(submission), confirmation: "YES", workItemId: id }, channel);
 }
 
 const ledgerOf = (repo: string, id: string) => {
   const reading = readDecisionLedger(repo, id);
   return reading.status === "available" ? reading.entries : [];
 };
-const status = async (repo: string, id: string) => (await call("praxis_workflow_status", repo, { workItemId: id })).data as any;
+const status = async (repo: string, id: string) => (await call("flagridge_workflow_status", repo, { workItemId: id })).data as any;
 
 function edit(item: string, change: (state: any) => void): void {
   const state = JSON.parse(readFileSync(item, "utf8"));
@@ -79,9 +79,9 @@ function edit(item: string, change: (state: any) => void): void {
 }
 
 const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=praxis-test", "-c", "user.email=praxis-test@example.invalid", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], {
+  execFileSync("git", ["-c", "user.name=flagridge-test", "-c", "user.email=flagridge-test@example.invalid", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], {
     cwd,
-    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !/^(PRAXIS_|GITHUB_TOKEN|GH_TOKEN|GITLAB_TOKEN)/.test(k))),
+    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !/^(FLAGRIDGE_|GITHUB_TOKEN|GH_TOKEN|GITLAB_TOKEN)/.test(k))),
     stdio: "pipe",
   }).toString();
 
@@ -133,7 +133,7 @@ describe("finding 2: the file switched from A to B while the dialog is open is r
 
 describe("finding 3: a worktree's revision leaves another worktree's accepted content accepted", () => {
   it("an agent's revise-requirement on a linked worktree does not invalidate main's acceptances (shared ledger)", async () => {
-    const base = mkdtempSync(join(tmpdir(), "praxis-review-wt-"));
+    const base = mkdtempSync(join(tmpdir(), "flagridge-review-wt-"));
     const main = join(base, "main");
     mkdirSync(main);
     git(main, "init", "-q");
@@ -142,7 +142,7 @@ describe("finding 3: a worktree's revision leaves another worktree's accepted co
     git(main, "commit", "-q", "-m", "init");
     const { id } = await project(main);
     expect((await acceptAll(main, id, dialog().channel)).ok).toBe(true);
-    git(main, "add", "-A", ".praxis/workflow");
+    git(main, "add", "-A", ".flagridge/workflow");
     git(main, "commit", "-q", "-m", "accepted");
     const linked = join(base, "linked");
     git(main, "worktree", "add", "-q", "-b", "rework", linked);
@@ -177,7 +177,7 @@ describe("finding 7: status and session start report the mode in force", () => {
     const s = await status(repo, id);
     expect(s.mode).toBe("guided");
     expect(s.modeIntegrity).toBe("unverified");
-    expect(s.modeNote).toMatch(/not backed by a Praxis decision record/);
+    expect(s.modeNote).toMatch(/not backed by a Flagridge decision record/);
     const started = (await sessionStart(repo, { role: "ba" }, "test")) as any;
     expect(started.resume).toMatchObject({ mode: "guided", modeIntegrity: "unverified" });
   });

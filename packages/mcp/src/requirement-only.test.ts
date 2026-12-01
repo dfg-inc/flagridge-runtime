@@ -12,10 +12,10 @@ async function call(tool: string, repo: string, role: string, args: Record<strin
 }
 
 async function step(repo: string, role: string, command: object): Promise<McpEnvelope> {
-  const previewed = await call("praxis_workflow_preview", repo, role, { command: JSON.stringify(command) });
+  const previewed = await call("flagridge_workflow_preview", repo, role, { command: JSON.stringify(command) });
   expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
   const fingerprint = previewed.data.fingerprint as string;
-  const applied = await call("praxis_workflow_apply", repo, role, {
+  const applied = await call("flagridge_workflow_apply", repo, role, {
     command: JSON.stringify(command),
     confirmation: "YES",
     previewFingerprint: fingerprint,
@@ -28,13 +28,13 @@ const REQ = "REQ-QRO-101";
 
 /** A work item with one requirement (two acceptance criteria), one service, and no Story. */
 async function setup(checks: unknown[] | null, answer = 42) {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-qro-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-qro-"));
   const service = join(repo, "svc");
   mkdirSync(service, { recursive: true });
   writeFileSync(join(service, "mod.mjs"), `export const answer = () => ${answer};\nexport const name = () => "svc";\n`);
   if (checks) {
-    mkdirSync(join(repo, ".praxis", "quality"), { recursive: true });
-    writeFileSync(join(repo, ".praxis", "quality", "checks.json"), JSON.stringify({ checks }));
+    mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
+    writeFileSync(join(repo, ".flagridge", "quality", "checks.json"), JSON.stringify({ checks }));
   }
   await step(repo, "ba", { action: "open", projectId: "qro", title: "Requirement only", request: "No Story" });
   await step(repo, "ba", {
@@ -111,9 +111,9 @@ describe("verifying a work item with requirements but no Story (through MCP tool
 
   it("no Story and no checks reports missing evidence, records nothing, and writes nothing at preview", async () => {
     const repo = await setup(null);
-    const dir = join(repo, ".praxis", "workflow");
+    const dir = join(repo, ".flagridge", "workflow");
     const before = JSON.stringify(readdirSync(dir).sort());
-    const previewed = await call("praxis_workflow_preview", repo, "quality", {
+    const previewed = await call("flagridge_workflow_preview", repo, "quality", {
       command: JSON.stringify({ action: "verify-stories", independentRerun: true }),
     });
     expect(previewed.ok).toBe(false);
@@ -124,9 +124,9 @@ describe("verifying a work item with requirements but no Story (through MCP tool
 
   it("verify-stories preview writes no file even when it succeeds", async () => {
     const repo = await setup([check(AC1, "answer", 42), check(AC2, "name", "svc")]);
-    const dir = join(repo, ".praxis", "workflow");
+    const dir = join(repo, ".flagridge", "workflow");
     const before = JSON.stringify(readdirSync(dir).sort());
-    const previewed = await call("praxis_workflow_preview", repo, "quality", {
+    const previewed = await call("flagridge_workflow_preview", repo, "quality", {
       command: JSON.stringify({ action: "verify-stories", independentRerun: true }),
     });
     expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
@@ -136,7 +136,7 @@ describe("verifying a work item with requirements but no Story (through MCP tool
 
   it("a check that names no acceptance criterion is rejected rather than guessed", async () => {
     const repo = await setup([{ ...check(AC1, "answer", 42), acceptanceCriterionId: undefined }]);
-    const previewed = await call("praxis_workflow_preview", repo, "quality", {
+    const previewed = await call("flagridge_workflow_preview", repo, "quality", {
       command: JSON.stringify({ action: "verify-stories", independentRerun: true }),
     });
     expect(previewed.ok).toBe(false);

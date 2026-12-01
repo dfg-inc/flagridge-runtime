@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import {
   EXTENSION_FILE,
   distClaudeExtensionsDir,
-  praxisRuntimeManifest,
+  flagridgeRuntimeManifest,
 } from "./claude-extensions-shared.mjs";
 import { packClaudeExtension } from "./pack-claude-extension.mjs";
 import { extractZip } from "./claude-zip.mjs";
@@ -20,10 +20,10 @@ export const FIXTURE_USER_CONFIG = {
 
 export function fixtureJiraEnv() {
   return {
-    PRAXIS_JIRA_BASE_URL: FIXTURE_USER_CONFIG.jira_base_url,
-    PRAXIS_JIRA_EMAIL: FIXTURE_USER_CONFIG.jira_email,
-    PRAXIS_JIRA_PROJECT_KEY: FIXTURE_USER_CONFIG.jira_project_key,
-    PRAXIS_JIRA_TOKEN: FIXTURE_USER_CONFIG.jira_token,
+    FLAGRIDGE_JIRA_BASE_URL: FIXTURE_USER_CONFIG.jira_base_url,
+    FLAGRIDGE_JIRA_EMAIL: FIXTURE_USER_CONFIG.jira_email,
+    FLAGRIDGE_JIRA_PROJECT_KEY: FIXTURE_USER_CONFIG.jira_project_key,
+    FLAGRIDGE_JIRA_TOKEN: FIXTURE_USER_CONFIG.jira_token,
   };
 }
 
@@ -42,8 +42,8 @@ export async function ensurePackedExtension(root, version) {
 export function extractMcpbRuntime(mcpbPath, dest) {
   mkdirSync(dest, { recursive: true });
   extractZip(readFileSync(mcpbPath), dest);
-  const runtime = join(dest, "server", "praxis-mcp.cjs");
-  const quality = join(dest, "server", "praxis-quality.cjs");
+  const runtime = join(dest, "server", "flagridge-mcp.cjs");
+  const quality = join(dest, "server", "flagridge-quality.cjs");
   const wasm = join(dest, "server", "sql-wasm.wasm");
   const manifestPath = join(dest, "manifest.json");
   if (!existsSync(runtime)) throw new Error(`MCPB missing ${runtime}`);
@@ -62,7 +62,7 @@ export function extractMcpbRuntime(mcpbPath, dest) {
 }
 
 export function expectedRuntimeManifest(version) {
-  return praxisRuntimeManifest(version);
+  return flagridgeRuntimeManifest(version);
 }
 
 export function mcpbPayloadFingerprint(mcpbPath, dest) {

@@ -87,7 +87,7 @@ function parseLastJson(text) {
   }
 }
 
-const work = mkdtempSync(join(tmpdir(), "praxis-dq-"));
+const work = mkdtempSync(join(tmpdir(), "flagridge-dq-"));
 cpSync(smokeCanon, join(work, "canon"), { recursive: true });
 cpSync(join(fixture, "product"), join(work, "product"), { recursive: true });
 cpSync(join(fixture, "change-spec.json"), join(work, "change-spec.json"));

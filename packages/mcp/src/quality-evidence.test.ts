@@ -12,7 +12,7 @@ type Envelope = { ok: boolean; code?: string; errors?: string[]; data: Record<st
 
 async function preview(repo: string, command: object, role: string): Promise<Envelope> {
   return (await callTool(
-    "praxis_workflow_preview",
+    "flagridge_workflow_preview",
     { repo, command: JSON.stringify(command) },
     { role, version: VERSION },
   )) as Envelope;
@@ -24,9 +24,9 @@ async function step(repo: string, command: object, role: string): Promise<Envelo
   expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
   const fingerprint = previewed.data.fingerprint as string;
   const applied = (await callTool(
-    "praxis_workflow_apply",
+    "flagridge_workflow_apply",
     { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: fingerprint },
-    { role, version: VERSION, approvalChannel: channelForOpenClassic("praxis_workflow_apply", { command: JSON.stringify(command) }) },
+    { role, version: VERSION, approvalChannel: channelForOpenClassic("flagridge_workflow_apply", { command: JSON.stringify(command) }) },
   )) as Envelope;
   expect(applied.ok, JSON.stringify(applied.errors)).toBe(true);
   return applied;
@@ -34,13 +34,13 @@ async function step(repo: string, command: object, role: string): Promise<Envelo
 
 describe("Quality evidence through MCP workflow tools", () => {
   it("quality-check uses verify-stories coverage instead of reporting missing evidence", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-qev-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-qev-"));
     const service = join(repo, "svc");
     mkdirSync(service, { recursive: true });
     writeFileSync(join(service, "scrub.mjs"), "export function scrub(v) { return v.startsWith('${') ? null : v; }\n");
-    mkdirSync(join(repo, ".praxis", "quality"), { recursive: true });
+    mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
     writeFileSync(
-      join(repo, ".praxis", "quality", "checks.json"),
+      join(repo, ".flagridge", "quality", "checks.json"),
       JSON.stringify({
         checks: [
           {

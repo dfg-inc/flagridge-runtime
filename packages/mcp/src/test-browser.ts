@@ -10,19 +10,19 @@ const KNOWN_BROWSERS = [
 ];
 
 /**
- * The browser the driver tests start. `PRAXIS_BROWSER_EXECUTABLE` wins (CI sets it to the Playwright-managed Chromium); otherwise a
+ * The browser the driver tests start. `FLAGRIDGE_BROWSER_EXECUTABLE` wins (CI sets it to the Playwright-managed Chromium); otherwise a
  * known install is used. There is no fallback to a path that does not exist: a missing browser fails the test with the reason,
  * it never turns a test into a skip or lets a browserless run pass vacuously.
  */
 export function browserExecutable(): string {
-  const fromEnv = process.env.PRAXIS_BROWSER_EXECUTABLE;
+  const fromEnv = process.env.FLAGRIDGE_BROWSER_EXECUTABLE;
   if (fromEnv) {
-    if (!existsSync(fromEnv)) throw new Error(`PRAXIS_BROWSER_EXECUTABLE points at a file that does not exist: ${fromEnv}`);
+    if (!existsSync(fromEnv)) throw new Error(`FLAGRIDGE_BROWSER_EXECUTABLE points at a file that does not exist: ${fromEnv}`);
     return fromEnv;
   }
   const found = KNOWN_BROWSERS.find((p) => existsSync(p));
   if (!found) {
-    throw new Error("No Chrome/Chromium for the browser driver tests: install Chrome, or set PRAXIS_BROWSER_EXECUTABLE (node tools/scripts/setup-quality-browser.mjs prints the value; CI uses `playwright-core install chromium`).");
+    throw new Error("No Chrome/Chromium for the browser driver tests: install Chrome, or set FLAGRIDGE_BROWSER_EXECUTABLE (node tools/scripts/setup-quality-browser.mjs prints the value; CI uses `playwright-core install chromium`).");
   }
   return found;
 }

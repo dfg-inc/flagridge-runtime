@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".praxis", ".praxis-quality", "coverage", "build", "vendor"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".flagridge", ".flagridge-quality", "coverage", "build", "vendor"]);
 const TEST_FILE = /\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
 const CONFIG_FILE = /^vitest(\.[\w-]+)?\.config\.(ts|js|mjs|cjs|mts|cts)$/;
 

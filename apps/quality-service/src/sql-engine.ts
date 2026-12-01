@@ -61,7 +61,7 @@ export function openNodeSqliteSync(dbPath: string): SqlEngine {
 }
 
 function resolveSqlWasm(): string {
-  const fromEnv = process.env.PRAXIS_SQL_WASM;
+  const fromEnv = process.env.FLAGRIDGE_SQL_WASM;
   if (fromEnv && existsSync(fromEnv)) return fromEnv;
 
   const candidates: string[] = [];
@@ -176,7 +176,7 @@ export async function openSqlJs(dbPath: string): Promise<SqlEngine> {
 }
 
 export async function openSqliteEngine(dbPath: string): Promise<SqlEngine> {
-  const prefer = process.env.PRAXIS_QUALITY_SQLITE;
+  const prefer = process.env.FLAGRIDGE_QUALITY_SQLITE;
   if (prefer !== "sqljs") {
     const nodeEngine = tryOpenNodeSqlite(dbPath);
     if (nodeEngine) return nodeEngine;

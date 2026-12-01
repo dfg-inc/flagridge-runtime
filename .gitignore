@@ -23,7 +23,7 @@ apps/marketplace-site/docs/user-guide/
 # Runtime / local DBs
 *.sqlite
 *.sqlite-journal
-.praxis-quality/
+.flagridge-quality/
 
 # Logs & process
 logs/
@@ -36,10 +36,10 @@ logs/
 .env.*
 !.env.example
 !.env.*.example
-!.env.praxis.example
+!.env.flagridge.example
 
-# Praxis local Jira/QA working state
-.praxis-jira/
+# Flagridge local Jira/QA working state
+.flagridge-jira/
 
 # OS
 .DS_Store
@@ -56,20 +56,20 @@ Desktop.ini
 .project.yaml
 .project.yml
 
-# >>> praxis workflow state policy >>>
-# Track: .praxis/workflow/items/*.json and .praxis/quality/{checks.json,adapter.mjs,proposals/}.
+# >>> flagridge workflow state policy >>>
+# Track: .flagridge/workflow/items/*.json and .flagridge/quality/{checks.json,adapter.mjs,proposals/}.
 # Everything below is private, transient, per-operator or machine-specific.
-.praxis/workflow/index.json
-.praxis/workflow/state.json
-.praxis/workflow/.lock/
-.praxis/workflow/.lock.stale-*
-.praxis/workflow/**/*.tmp
-.praxis/workflow/last-verification.json
-.praxis/approvals/
-.praxis/local/
-.praxis/**/*.ledger
-.praxis/**/*.pem
-.praxis/**/*.key
-.praxis/**/*.log
-.praxis/quality/**/*.tmp
-# <<< praxis workflow state policy <<<
+.flagridge/workflow/index.json
+.flagridge/workflow/state.json
+.flagridge/workflow/.lock/
+.flagridge/workflow/.lock.stale-*
+.flagridge/workflow/**/*.tmp
+.flagridge/workflow/last-verification.json
+.flagridge/approvals/
+.flagridge/local/
+.flagridge/**/*.ledger
+.flagridge/**/*.pem
+.flagridge/**/*.key
+.flagridge/**/*.log
+.flagridge/quality/**/*.tmp
+# <<< flagridge workflow state policy <<<

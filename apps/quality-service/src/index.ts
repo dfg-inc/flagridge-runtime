@@ -15,7 +15,7 @@ import {
 import {
   buildCiContextRequest,
   qualityServiceUnavailableStep,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 
 export type CliArgs = {
   command: string;
@@ -98,7 +98,7 @@ export function runCli(
         const preview = buildCiContextRequest({
           provider: (flags.provider ?? "gitlab") as "gitlab" | "github",
           baseUrl: flags["base-url"] ?? "https://gitlab.example.com",
-          token: flags.token ?? process.env.PRAXIS_GIT_TOKEN,
+          token: flags.token ?? process.env.FLAGRIDGE_GIT_TOKEN,
           projectPath: flags.project ?? "group/app",
           mergeRequestIid: flags.mr,
           sha: flags.sha,
@@ -251,21 +251,21 @@ export function runCli(
           ok: command === "help",
           output: {
             usage: [
-              "praxis-quality review --mr <ref> [--project <id>] [--result pass|fail]",
-              "praxis-quality review-path --path <repo> [--handoff <json>] [--project <id>]",
-              "praxis-quality review-mr --context <json> [--handoff <json>]",
-              "praxis-quality review-mr-preview --provider gitlab|github [--base-url u] [--project p] [--mr iid] [--sha s] [--quality-down]",
-              "praxis-quality audit --path <repo> [--project <id>] [--out-dir <dir>]",
-              "praxis-quality audit-report --id <n>",
-              "praxis-quality report --project <id>",
-              "praxis-quality metrics [--project <id>]",
-              "praxis-quality record-rollback --in <json> [--repo <git>]",
-              "praxis-quality record-hotfix --in <json> --repo <git>",
-              "praxis-quality list-rollbacks --project <id>",
-              "praxis-quality create-return --review <id> --source qa|code-review --findings <ids> [--reason t]",
-              "praxis-quality resolve-return --id <n> --follow-up <reviewId>",
-              "praxis-quality list-returns --project <id>",
-              "praxis-quality propose-norms --project <id> --knowledge-store <json>",
+              "flagridge-quality review --mr <ref> [--project <id>] [--result pass|fail]",
+              "flagridge-quality review-path --path <repo> [--handoff <json>] [--project <id>]",
+              "flagridge-quality review-mr --context <json> [--handoff <json>]",
+              "flagridge-quality review-mr-preview --provider gitlab|github [--base-url u] [--project p] [--mr iid] [--sha s] [--quality-down]",
+              "flagridge-quality audit --path <repo> [--project <id>] [--out-dir <dir>]",
+              "flagridge-quality audit-report --id <n>",
+              "flagridge-quality report --project <id>",
+              "flagridge-quality metrics [--project <id>]",
+              "flagridge-quality record-rollback --in <json> [--repo <git>]",
+              "flagridge-quality record-hotfix --in <json> --repo <git>",
+              "flagridge-quality list-rollbacks --project <id>",
+              "flagridge-quality create-return --review <id> --source qa|code-review --findings <ids> [--reason t]",
+              "flagridge-quality resolve-return --id <n> --follow-up <reviewId>",
+              "flagridge-quality list-returns --project <id>",
+              "flagridge-quality propose-norms --project <id> --knowledge-store <json>",
             ],
           },
         };

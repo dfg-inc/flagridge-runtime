@@ -51,25 +51,25 @@ function doctorData(envelope) {
   return envelope?.data ?? {};
 }
 
-const tests = spawnSync("npm test -w @praxis/mcp", {
+const tests = spawnSync("npm test -w @flagridge/mcp", {
   cwd: root,
   shell: true,
   encoding: "utf8",
-  env: { ...process.env, PRAXIS_SKIP_DOTENV: "1" },
+  env: { ...process.env, FLAGRIDGE_SKIP_DOTENV: "1" },
 });
 if ((tests.status ?? 1) !== 0) {
-  fail(`@praxis/mcp tests failed\n${tests.stdout}\n${tests.stderr}`);
+  fail(`@flagridge/mcp tests failed\n${tests.stdout}\n${tests.stderr}`);
 }
 
 const { mcpbPath } = await ensurePackedExtension(root, version);
-const outside = mkdtempSync(join(tmpdir(), "praxis-mcpb-accept-"));
+const outside = mkdtempSync(join(tmpdir(), "flagridge-mcpb-accept-"));
 const sdk = mcpSdkReport();
 const proven = [];
 
 try {
   const extracted = extractMcpbRuntime(mcpbPath, join(outside, "unpack"));
   if (!extracted.quality || !existsSync(extracted.quality)) {
-    fail("MCPB missing bundled Quality service server/praxis-quality.cjs");
+    fail("MCPB missing bundled Quality service server/flagridge-quality.cjs");
   }
   if (!extracted.wasm || !existsSync(extracted.wasm)) {
     fail("MCPB missing bundled Quality sql-wasm.wasm");
@@ -84,11 +84,11 @@ try {
   if (manifest.manifest_version !== MCPB_MANIFEST_VERSION) {
     fail(`manifest_version ${manifest.manifest_version} != ${MCPB_MANIFEST_VERSION}`);
   }
-  if (manifest.name !== "praxis-runtime") fail(`name ${manifest.name}`);
-  if (manifest.display_name !== "Praxis Runtime") fail(`display_name ${manifest.display_name}`);
+  if (manifest.name !== "flagridge-runtime") fail(`name ${manifest.name}`);
+  if (manifest.display_name !== "Flagridge Runtime") fail(`display_name ${manifest.display_name}`);
   if (manifest.version !== version) fail(`version ${manifest.version}`);
   if (manifest.server?.type !== "node") fail("server.type must be node");
-  if (manifest.server?.entry_point !== "server/praxis-mcp.cjs") {
+  if (manifest.server?.entry_point !== "server/flagridge-mcp.cjs") {
     fail(`entry_point ${manifest.server?.entry_point}`);
   }
   if (manifest.user_config?.jira_token?.sensitive !== true) {
@@ -131,7 +131,7 @@ try {
       fail(`missing-config modern negotiation failed era=${missing.era}`);
     }
     const { tools, envelope } = await listAndDoctor(missing, extracted.dest);
-    if (!tools.some((t) => t.name === "praxis_doctor")) fail("missing praxis_doctor");
+    if (!tools.some((t) => t.name === "flagridge_doctor")) fail("missing flagridge_doctor");
     if (!envelope?.ok) fail("doctor failed with no user_config");
     const data = doctorData(envelope);
     const jira = data.jira || {};
@@ -142,7 +142,7 @@ try {
       fail(`expected JIRA_CONFIG_UNAVAILABLE, got ${data.codes?.jira}`);
     }
     const jiraOp = await missing.client.callTool({
-      name: "praxis_jira_status",
+      name: "flagridge_jira_status",
       arguments: { epic: "PRX-1", repo: extracted.dest },
     });
     const jiraText = jiraOp.content?.map((c) => c.text).join("\n") ?? JSON.stringify(jiraOp);
@@ -157,9 +157,9 @@ try {
 
   const partialEnv = {
     ...hostedCleanEnv(extracted.dest),
-    PRAXIS_JIRA_BASE_URL: "https://example.invalid",
-    PRAXIS_JIRA_EMAIL: "test@example.com",
-    PRAXIS_JIRA_PROJECT_KEY: "PRX",
+    FLAGRIDGE_JIRA_BASE_URL: "https://example.invalid",
+    FLAGRIDGE_JIRA_EMAIL: "test@example.com",
+    FLAGRIDGE_JIRA_PROJECT_KEY: "PRX",
   };
   const partial = await connectOfficialMcp({
     command: process.execPath,
@@ -173,7 +173,7 @@ try {
   try {
     const started = Date.now();
     const jiraOp = await partial.client.callTool({
-      name: "praxis_jira_status",
+      name: "flagridge_jira_status",
       arguments: { epic: "PRX-1", repo: extracted.dest },
     });
     const elapsed = Date.now() - started;

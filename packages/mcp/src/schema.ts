@@ -24,7 +24,7 @@ function fieldFor(prop: JsonProp): z.ZodTypeAny {
 /**
  * MCP tool arguments are validated before the handler runs.
  * Number and array fields must stay numbers and arrays. Coercing them to
- * strings makes Claude Desktop report a generic Praxis Runtime error.
+ * strings makes Claude Desktop report a generic Flagridge Runtime error.
  */
 export function jsonSchemaToZod(schema: JsonSchema): z.ZodObject<Record<string, z.ZodTypeAny>> {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -35,6 +35,6 @@ export function jsonSchemaToZod(schema: JsonSchema): z.ZodObject<Record<string, 
     if (!schema.required?.includes(key)) field = field.optional();
     shape[key] = field;
   }
-  // Unknown keys must reach callTool, which refuses them with a Praxis error naming the tool and its accepted arguments.
+  // Unknown keys must reach callTool, which refuses them with a Flagridge error naming the tool and its accepted arguments.
   return z.looseObject(shape) as unknown as z.ZodObject<Record<string, z.ZodTypeAny>>;
 }

@@ -65,13 +65,13 @@ function parsedMcp(dest) {
   const mcp = parsePluginMcpConfig(JSON.parse(readFileSync(join(dest, ".mcp.json"), "utf8")));
   if (!mcp) fail(`invalid .mcp.json in ${dest}`);
   const args = mcp.args.map((a) => resolvePluginPath(a, dest));
-  const runtime = args.find((a) => String(a).endsWith("praxis-mcp.cjs"));
+  const runtime = args.find((a) => String(a).endsWith("flagridge-mcp.cjs"));
   return { mcp, args, runtime };
 }
 
 const { mcpbPath } = await ensurePackedExtension(root, version);
 const sdk = mcpSdkReport();
-const outside = mkdtempSync(join(tmpdir(), "praxis-desktop-mcp-"));
+const outside = mkdtempSync(join(tmpdir(), "flagridge-desktop-mcp-"));
 const proven = [
   "final extracted MCPB runtime",
   "process spawn",
@@ -79,7 +79,7 @@ const proven = [
   "legacy initialize compatibility",
   "connect under startup budget",
   "tools/list",
-  "praxis_doctor",
+  "flagridge_doctor",
   "shared runtime catalog",
   "clean shutdown",
   "stdout protocol-only",
@@ -95,7 +95,7 @@ const negotiated = { modern: {}, legacy: {} };
 let alpha29 = { attempted: false };
 
 try {
-  const dest = join(outside, "praxis-runtime");
+  const dest = join(outside, "flagridge-runtime");
   mkdirSync(dest, { recursive: true });
   const extracted = extractMcpbRuntime(mcpbPath, dest);
   if (!extracted.runtime || !existsSync(extracted.runtime)) {
@@ -104,7 +104,7 @@ try {
   const st = lstatSync(extracted.runtime);
   if (!st.isFile() || st.isSymbolicLink()) fail("runtime is not a regular file");
   const bundled = readFileSync(extracted.runtime, "utf8");
-  if (bundled.includes("/work/praxis/node_modules")) {
+  if (bundled.includes("/work/flagridge/node_modules")) {
     fail("bundle embeds monorepo node_modules path");
   }
 
@@ -127,7 +127,7 @@ try {
     idle.kill("SIGTERM");
     fail(`stdout was not empty before protocol: ${idleStdout.toString("utf8").slice(0, 200)}`);
   }
-  if (!idleStderr.includes("[praxis-mcp] ready")) {
+  if (!idleStderr.includes("[flagridge-mcp] ready")) {
     idle.kill("SIGTERM");
     fail(`idle stderr missing ready:\n${idleStderr}`);
   }
@@ -149,14 +149,14 @@ try {
   });
   if (invalid.timedOut) fail("invalid role hung instead of exiting");
   if (invalid.code === 0) fail("invalid role exited 0");
-  if (!invalid.stderr.includes("PRAXIS_MCP_ROLE_INVALID")) {
-    fail(`invalid role stderr missing PRAXIS_MCP_ROLE_INVALID:\n${invalid.stderr}`);
+  if (!invalid.stderr.includes("FLAGRIDGE_MCP_ROLE_INVALID")) {
+    fail(`invalid role stderr missing FLAGRIDGE_MCP_ROLE_INVALID:\n${invalid.stderr}`);
   }
   if (invalid.stdout.length > 0) {
     fail(`invalid role wrote stdout: ${invalid.stdout.toString("utf8")}`);
   }
 
-  const git29 = spawnSync("git", ["show", `${ALPHA29}:claude-plugins/praxis-architect.zip`], {
+  const git29 = spawnSync("git", ["show", `${ALPHA29}:claude-plugins/flagridge-architect.zip`], {
     cwd: root,
     encoding: "buffer",
     maxBuffer: 12 * 1024 * 1024,
@@ -232,17 +232,17 @@ try {
       }
       if (session.era !== "modern") fail(`runtime[${i}] concurrent era ${session.era}`);
       const { tools, envelope } = await listAndDoctor(session, extracted.dest);
-      if (!tools.some((t) => t.name === "praxis_doctor")) fail(`runtime[${i}] concurrent missing doctor`);
-      if (!tools.some((t) => t.name === "praxis_architect_preview")) {
+      if (!tools.some((t) => t.name === "flagridge_doctor")) fail(`runtime[${i}] concurrent missing doctor`);
+      if (!tools.some((t) => t.name === "flagridge_architect_preview")) {
         fail(`runtime[${i}] concurrent missing architect preview`);
       }
       if (!envelope?.ok) fail(`runtime[${i}] concurrent doctor failed`);
       if (
         JSON.stringify({ tools, envelope, stderr: session.stderr() }).includes(
-          "/work/praxis/node_modules",
+          "/work/flagridge/node_modules",
         )
       ) {
-        fail(`runtime[${i}] resolved Praxis monorepo node_modules`);
+        fail(`runtime[${i}] resolved Flagridge monorepo node_modules`);
       }
       negotiated.modern[`runtime-${i}`] = session.protocolVersion;
       startupMs[`runtime-${i}`] = session.startupMs;

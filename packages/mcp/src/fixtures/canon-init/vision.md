@@ -4,7 +4,7 @@ status: draft
 ---
 
 <!-- Draft vision. Replace this body with the product vision. Leave `status: draft`
-in the frontmatter: only a human running `praxis-ba vision confirm` may set
+in the frontmatter: only a human running `flagridge-ba vision confirm` may set
 `status: confirmed`. No work package can become ready while the vision is a draft. -->
 
 State, in one or two paragraphs, what this product is for and the outcome

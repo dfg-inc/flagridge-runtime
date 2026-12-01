@@ -1,4 +1,4 @@
-name: Praxis Runtime Release
+name: Flagridge Runtime Release
 
 on:
   push:
@@ -29,14 +29,14 @@ jobs:
       - run: npm run accept:mcpb-runtime
       - name: Write release-meta.json
         env:
-          PRAXIS_RELEASE_ARTIFACT_NAME: praxis-runtime.mcpb
-          PRAXIS_RELEASE_SEARCH_ROOT: dist/claude-extensions
-          PRAXIS_RELEASE_PACKAGE_NAME: praxis-runtime
-          PRAXIS_RELEASE_KIND: mcpb
+          FLAGRIDGE_RELEASE_ARTIFACT_NAME: flagridge-runtime.mcpb
+          FLAGRIDGE_RELEASE_SEARCH_ROOT: dist/claude-extensions
+          FLAGRIDGE_RELEASE_PACKAGE_NAME: flagridge-runtime
+          FLAGRIDGE_RELEASE_KIND: mcpb
         run: node tools/scripts/write-release-meta.mjs
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/claude-extensions/**/praxis-runtime.mcpb
+            dist/claude-extensions/**/flagridge-runtime.mcpb
             dist/release-meta.json
           generate_release_notes: true

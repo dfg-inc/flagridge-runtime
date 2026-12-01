@@ -20,11 +20,11 @@ import {
   createMockFetch,
   createMockJiraState,
   LOCALIZED_RU_TRANSITIONS,
-} from "@praxis/jira";
+} from "@flagridge/jira";
 import { installTestApprovals } from "./test-approval.mjs";
 
 // a scripted acceptance never opens a tab in the developer's browser (desktop-approval-acceptance covers the page)
-process.env.PRAXIS_APPROVAL_PAGE ??= "off";
+process.env.FLAGRIDGE_APPROVAL_PAGE ??= "off";
 
 // Protected writes (including the mock tracker this script seeds) run under real signed authorizations from an
 // scripted user approval (see test-approval.mjs); nothing here proves that a person approved anything.
@@ -51,9 +51,9 @@ console.error("quality-apply: build ok");
 const {
   qualityApplyPreviewOp,
   qualityApplyOp,
-  PraxisOpError,
-} = await import("@praxis/cli/operations");
-const { writeQualityEvidence, applyQualityReview: rawApplyQualityReview } = await import("@praxis/jira/workflow");
+  FlagridgeOpError,
+} = await import("@flagridge/cli/operations");
+const { writeQualityEvidence, applyQualityReview: rawApplyQualityReview } = await import("@flagridge/jira/workflow");
 const { packClaudeExtension } = await import("./pack-claude-extension.mjs");
 const { ensurePackedExtension, extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const {
@@ -125,8 +125,8 @@ const fetchImpl = createMockFetch(state, { flavor: "cloud", projectKey: "PRX" })
 const provider = createJiraProvider({ config: JIRA_CFG, fetchImpl });
 const wp = await provider.createIssue({ summary: "WP reset", issueType: "Task" });
 const story = await provider.createIssue({ summary: "Story", issueType: "Story" });
-await provider.writePraxisState(wp.key, { qualityState: "pending" });
-const repo = mkdtempSync(join(tmpdir(), "praxis-qapply-"));
+await provider.writeFlagridgeState(wp.key, { qualityState: "pending" });
+const repo = mkdtempSync(join(tmpdir(), "flagridge-qapply-"));
 const digest = (() => {
   write(repo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   return fileDigest(repo);
@@ -145,7 +145,7 @@ if (transition?.transitionId === "31" && transition?.transitionName !== "Гот�
 }
 if (preview.plan.bugsProposed !== 0) fail("N: PASS preview proposed bugs");
 const disclosed = preview.plan.actions.map((a) => a.propertyKey).filter(Boolean);
-if (!disclosed.includes("praxis.qualityAppliedReviewId") || !disclosed.includes("praxis.qualityCommentId")) {
+if (!disclosed.includes("flagridge.qualityAppliedReviewId") || !disclosed.includes("flagridge.qualityCommentId")) {
   fail("O: preview missing bookkeeping properties");
 }
 if (!preview.plan.actions.some((a) => a.kind === "sqlite")) fail("O: preview missing SQLite action");
@@ -158,13 +158,13 @@ try {
   await qualityApplyOp({ repo, wp: WP, provider });
   fail("D: missing confirmation accepted");
 } catch (e) {
-  if (!(e instanceof PraxisOpError) || e.code !== "CONFIRMATION_REQUIRED") fail(`D: ${e}`);
+  if (!(e instanceof FlagridgeOpError) || e.code !== "CONFIRMATION_REQUIRED") fail(`D: ${e}`);
 }
 try {
   await qualityApplyOp({ repo, wp: WP, provider, confirmation: "YES" });
   fail("E: missing fingerprint accepted");
 } catch (e) {
-  if (!(e instanceof PraxisOpError) || e.code !== "CONFIRMATION_REQUIRED") fail(`E: ${e}`);
+  if (!(e instanceof FlagridgeOpError) || e.code !== "CONFIRMATION_REQUIRED") fail(`E: ${e}`);
 }
 try {
   await qualityApplyOp({
@@ -176,7 +176,7 @@ try {
   });
   fail("F: stale fingerprint accepted");
 } catch (e) {
-  if (!(e instanceof PraxisOpError)) fail(`F: ${e}`);
+  if (!(e instanceof FlagridgeOpError)) fail(`F: ${e}`);
 }
 
 write(repo, "src/counter.js", "export function reset() {\n  return 1;\n}\n");
@@ -190,7 +190,7 @@ write(repo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
 console.error("quality-apply: snapshot freshness on apply");
 {
   const snapWp = await provider.createIssue({ summary: "snapshot", issueType: "Task" });
-  const snapRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-snap-"));
+  const snapRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-snap-"));
   write(snapRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const snapDigest = fileDigest(snapRepo);
   seedRepo(snapRepo, snapWp.key, {
@@ -222,7 +222,7 @@ console.error("quality-apply: snapshot freshness on apply");
 console.error("quality-apply: drift checks");
 {
   const driftWp = await provider.createIssue({ summary: "drift", issueType: "Task" });
-  const driftRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-drift-"));
+  const driftRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-drift-"));
   write(driftRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const driftDigest = fileDigest(driftRepo);
   seedRepo(driftRepo, driftWp.key, {
@@ -297,7 +297,7 @@ console.error("quality-apply: drift checks");
     fetchImpl: createMockFetch(extraState, { flavor: "cloud", projectKey: "PRX" }),
   });
   const extraWp = await extraProvider.createIssue({ summary: "extra-done", issueType: "Task" });
-  const extraRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-extra-"));
+  const extraRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-extra-"));
   write(extraRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const extraDigest = fileDigest(extraRepo);
   seedRepo(extraRepo, extraWp.key, {
@@ -344,10 +344,10 @@ if (applied.jiraTransitioned !== true) fail("A: not jiraTransitioned");
 if (applied.localStateReconciled !== true) fail("L: local not reconciled");
 const issue = await provider.getIssue(wp.key);
 if (issue.statusCategory !== "done") fail("I: not Done after PASS apply");
-const report = await provider.getIssueProperty(wp.key, "praxis.qualityReport");
+const report = await provider.getIssueProperty(wp.key, "flagridge.qualityReport");
 if (!report) fail("J: missing QA report property");
 const comments = await provider.getComments(wp.key);
-if (!comments.some((c) => JSON.stringify(c.body ?? "").includes("Praxis: Quality report"))) {
+if (!comments.some((c) => JSON.stringify(c.body ?? "").includes("Flagridge: Quality report"))) {
   fail("K: missing managed comment");
 }
 const manifest = JSON.parse(readFileSync(join(repo, "work-packages", WP, "manifest.json"), "utf8"));
@@ -355,7 +355,7 @@ if (manifest.qualityState !== "approved") fail(`L: local qualityState ${manifest
 if (!existsSync(join(repo, "design", WP, "qa", "quality-apply.json"))) fail("M: missing apply artifact");
 const storyAfter = await provider.getIssue(story.key);
 if (storyAfter.statusCategory === "done") fail("Q: unrelated Story moved to Done");
-const storyReport = await provider.getIssueProperty(story.key, "praxis.qualityReport");
+const storyReport = await provider.getIssueProperty(story.key, "flagridge.qualityReport");
 if (storyReport) fail("Q: unrelated Story received QA report");
 proven.push("H-M approved apply / report / comment / local state");
 proven.push("Q no unrelated Jira issues touched");
@@ -384,7 +384,7 @@ const failState = createMockJiraState({
 const failFetch = createMockFetch(failState, { flavor: "cloud", projectKey: "PRX" });
 const failProvider = createJiraProvider({ config: JIRA_CFG, fetchImpl: failFetch });
 const failWp = await failProvider.createIssue({ summary: "WP fail", issueType: "Task" });
-const failRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-fail-"));
+const failRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-fail-"));
 write(failRepo, "src/counter.js", "export function reset(){ return 0; }\n");
 const failDigest = fileDigest(failRepo);
 seedRepo(failRepo, failWp.key, {
@@ -436,7 +436,7 @@ proven.push("O-P failed review bugs / no Done / dedupe");
     fetchImpl: createMockFetch(partState, { flavor: "cloud", projectKey: "PRX" }),
   });
   const partWp = await partProvider.createIssue({ summary: "partial", issueType: "Task" });
-  const partRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-part-"));
+  const partRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-part-"));
   write(partRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const partDigest = fileDigest(partRepo);
   seedRepo(partRepo, partWp.key, {
@@ -481,7 +481,7 @@ proven.push("O-P failed review bugs / no Done / dedupe");
 
 {
   const missWp = await provider.createIssue({ summary: "nomanifest", issueType: "Task" });
-  const missRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-noman-"));
+  const missRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-noman-"));
   writeQualityEvidence(missRepo, {
     reviewId: 15,
     workPackageId: WP,
@@ -504,7 +504,7 @@ proven.push("O-P failed review bugs / no Done / dedupe");
 
 {
   const sqlWp = await provider.createIssue({ summary: "sqlite", issueType: "Task" });
-  const sqlRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-sql-"));
+  const sqlRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-sql-"));
   write(sqlRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const sqlDigest = fileDigest(sqlRepo);
   seedRepo(sqlRepo, sqlWp.key, {
@@ -540,7 +540,7 @@ proven.push("O-P failed review bugs / no Done / dedupe");
     fetchImpl: createMockFetch(nState, { flavor: "cloud", projectKey: "PRX" }),
   });
   const nWp = await nProvider.createIssue({ summary: "mcp-partial", issueType: "Task" });
-  const nRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-mcpn-"));
+  const nRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-mcpn-"));
   write(nRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
   const nDigest = fileDigest(nRepo);
   seedRepo(nRepo, nWp.key, {
@@ -552,13 +552,13 @@ proven.push("O-P failed review bugs / no Done / dedupe");
   // A client with no approval dialog cannot ask the user. The same call is refused, whatever
   // confirmation says, and Jira is not touched.
   const unsigned = await callTool(
-    "praxis_quality_apply",
+    "flagridge_quality_apply",
     { workPackage: WP, repo: nRepo, confirmation: "YES", previewFingerprint: nPreview.previewFingerprint },
     { role: "runtime", version, extra: { provider: nProvider } },
   );
   if (unsigned.ok !== false || unsigned.code !== "APPROVAL_CLIENT_UI_REQUIRED") fail(`N: strict apply without a dialog was not refused ${JSON.stringify(unsigned)}`);
   const declined = await callTool(
-    "praxis_quality_apply",
+    "flagridge_quality_apply",
     { workPackage: WP, repo: nRepo, confirmation: "NO", previewFingerprint: nPreview.previewFingerprint },
     { role: "runtime", version, extra: { provider: nProvider } },
   );
@@ -567,7 +567,7 @@ proven.push("O-P failed review bugs / no Done / dedupe");
   proven.push("N MCP apply refused without a client dialog, and withdrawn (not rejected by the user) on confirmation=NO; Jira untouched");
   // With the user's approval (a scripted dialog) the apply runs; Jira's transition fails (400).
   const nEnv = await callTool(
-    "praxis_quality_apply",
+    "flagridge_quality_apply",
     { workPackage: WP, repo: nRepo, confirmation: "YES", previewFingerprint: nPreview.previewFingerprint },
     { role: "runtime", version, extra: { provider: nProvider }, approvalChannel: { kind: "client-elicitation", ask: async () => ({ answer: "approve" }) } },
   );
@@ -576,19 +576,19 @@ proven.push("O-P failed review bugs / no Done / dedupe");
   proven.push("N MCP outer result reflects incomplete Apply");
 }
 
-if (process.env.PRAXIS_SKIP_MCPB === "1") {
+if (process.env.FLAGRIDGE_SKIP_MCPB === "1") {
   console.log(`PASS quality-apply ${proven.join("; ")} (MCPB skipped)`);
   process.exit(0);
 }
 console.error("quality-apply: packing MCPB");
 await packClaudeExtension(version);
 const { mcpbPath } = await ensurePackedExtension(root, version);
-const outside = mkdtempSync(join(tmpdir(), "praxis-qapply-mcpb-"));
-const unpack = join(outside, "praxis-runtime");
+const outside = mkdtempSync(join(tmpdir(), "flagridge-qapply-mcpb-"));
+const unpack = join(outside, "flagridge-runtime");
 mkdirSync(unpack, { recursive: true });
 const extracted = extractMcpbRuntime(mcpbPath, unpack);
 const httpd = await startMockJiraHttp(fetchImpl);
-const mcpRepo = mkdtempSync(join(tmpdir(), "praxis-qapply-mcp-"));
+const mcpRepo = mkdtempSync(join(tmpdir(), "flagridge-qapply-mcp-"));
 write(mcpRepo, "src/counter.js", "export function reset() {\n  return 0;\n}\n");
 const mcpDigest = fileDigest(mcpRepo);
 const mcpWp = await provider.createIssue({ summary: "MCP WP", issueType: "Task" });
@@ -604,11 +604,11 @@ try {
     cwd: extracted.dest,
     env: {
       ...hostedCleanEnv(extracted.dest),
-      PRAXIS_JIRA_MODE: "cloud",
-      PRAXIS_JIRA_BASE_URL: httpd.baseUrl,
-      PRAXIS_JIRA_EMAIL: "test@example.com",
-      PRAXIS_JIRA_PROJECT_KEY: "PRX",
-      PRAXIS_JIRA_TOKEN: "tok",
+      FLAGRIDGE_JIRA_MODE: "cloud",
+      FLAGRIDGE_JIRA_BASE_URL: httpd.baseUrl,
+      FLAGRIDGE_JIRA_EMAIL: "test@example.com",
+      FLAGRIDGE_JIRA_PROJECT_KEY: "PRX",
+      FLAGRIDGE_JIRA_TOKEN: "tok",
     },
     versionNegotiation: versionNegotiationModern(),
     timeoutMs: MCP_STARTUP_BUDGET_MS,
@@ -617,11 +617,11 @@ try {
   try {
     const listed = await session.client.listTools();
     const names = listed.tools.map((t) => t.name);
-    if (!names.includes("praxis_quality_apply_preview") || !names.includes("praxis_quality_apply")) {
+    if (!names.includes("flagridge_quality_apply_preview") || !names.includes("flagridge_quality_apply")) {
       fail("MCPB missing apply tools");
     }
     const denied = await session.client.callTool({
-      name: "praxis_quality_apply",
+      name: "flagridge_quality_apply",
       arguments: { workPackage: WP, repo: mcpRepo },
     });
     const deniedEnv = parseDoctorEnvelope(denied);
@@ -638,7 +638,7 @@ try {
   rmSync(outside, { recursive: true, force: true });
 }
 
-if (String(httpd.baseUrl).includes("praxis-integration-test.atlassian.net")) {
+if (String(httpd.baseUrl).includes("flagridge-integration-test.atlassian.net")) {
   fail("T: live Jira base");
 }
 proven.push("T no live Jira mutation in fixtures");

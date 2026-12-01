@@ -1,4 +1,4 @@
-import type { UserApprovalChannel } from "@praxis/contracts";
+import type { UserApprovalChannel } from "@flagridge/contracts";
 
 /**
  * Test support: the user's own choice to open a work item in classic mode (an alpha.48-style item) is asked in the client's
@@ -13,7 +13,7 @@ export const userChoosesClassic: UserApprovalChannel = {
 };
 
 export function channelForOpenClassic(tool: string, args: Record<string, unknown>): UserApprovalChannel | undefined {
-  if (tool !== "praxis_workflow_apply") return undefined;
+  if (tool !== "flagridge_workflow_apply") return undefined;
   const text = String(args.command ?? "");
   return /"action":"open"/.test(text) && /"mode":"classic"/.test(text) ? userChoosesClassic : undefined;
 }

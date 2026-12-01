@@ -4,9 +4,9 @@
  * for the same sources and changes when any input does, with no dependence on git history or the clock.
  *
  *   sourceDigest  sha256 over the runtime's non-test source, the vendored Core tarballs and the version
- *   coreBaseline  the praxis-core commit the vendored Core was packed from
+ *   coreBaseline  the flagridge-core commit the vendored Core was packed from
  *
- * The bundle embeds both. At run time praxis_doctor adds the sha256 of the bundle file that is running, so an
+ * The bundle embeds both. At run time flagridge_doctor adds the sha256 of the bundle file that is running, so an
  * operator can tell "the file I installed" from "the file that is loaded".
  */
 import { createHash } from "node:crypto";
@@ -25,7 +25,7 @@ function walk(dir, accept, out = []) {
   return out;
 }
 
-/** Sources that end up in praxis-mcp.cjs: the MCP package (not its tests) and the vendored Core. */
+/** Sources that end up in flagridge-mcp.cjs: the MCP package (not its tests) and the vendored Core. */
 export function buildInputs(root) {
   const mcp = walk(join(root, "packages/mcp/src"), (f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !f.endsWith("workflow-test-helpers.ts"));
   const vendor = walk(join(root, "vendor"), (f) => f.endsWith(".tgz") || f.endsWith("manifest.json"));

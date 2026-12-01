@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { gitEnv } from "@praxis/contracts";
+import { gitEnv } from "@flagridge/contracts";
 
 export class GitContextError extends Error {
   readonly code: string;

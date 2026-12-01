@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { isAgentInstructionFile } from "@praxis/contracts";
+import { isAgentInstructionFile } from "@flagridge/contracts";
 
 /**
  * Read-only look at an application's frontend: which framework, where the styles and components are, and the design

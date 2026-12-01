@@ -1,5 +1,5 @@
 import { inputResponse } from "@modelcontextprotocol/server";
-import { ApprovalError, ApprovalNeedsInput, logDecision, subjectDigest, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@praxis/contracts";
+import { ApprovalError, ApprovalNeedsInput, logDecision, subjectDigest, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@flagridge/contracts";
 import { knownAutoAnswer, noteAutoAnswer } from "./dialog-observations.js";
 import { approvalSettings } from "./approval-settings.js";
 import { dialogAutomation, type AutomationFinding } from "./dialog-automation.js";
@@ -35,7 +35,7 @@ const MAX_MESSAGE = 12_000;
 
 export function approvalMessage(request: ApprovalRequest): string {
   const lines = [
-    "Praxis asks you to approve this action. Nothing runs until you do.",
+    "Flagridge asks you to approve this action. Nothing runs until you do.",
     "",
     request.summary,
     "",
@@ -218,7 +218,7 @@ export function dialogWithPageFallback(dialog: UserApprovalChannel, page: UserAp
       if (used === page) return page.ask(request);
       const known = page ? undefined : knownAutoAnswer(input.clientKey);
       if (known) {
-        return { answer: "unavailable", channel: "client-elicitation", reason: `this client (${known.client}) was seen answering Praxis's approval dialog by itself (${known.automatic}, ${known.latencyMs} ms), without showing it, so it is not asked again` };
+        return { answer: "unavailable", channel: "client-elicitation", reason: `this client (${known.client}) was seen answering Flagridge's approval dialog by itself (${known.automatic}, ${known.latencyMs} ms), without showing it, so it is not asked again` };
       }
       const answer = await dialog.ask(request);
       if (answer.answer !== "unavailable" || !answer.automatic) return answer;
@@ -249,11 +249,11 @@ export function dialogWithPageFallback(dialog: UserApprovalChannel, page: UserAp
 /**
  * The opt-in host-permission and Trusted Client modes of 0.1.0-alpha.48 to alpha.49.1 are removed. Both let a protected
  * action run on the agent's own confirmation=YES (host-permission: with a planText the agent obtained from
- * praxis_approval_plan; Trusted Client: with nothing more), and both were switched on by configuration that a repository's
+ * flagridge_approval_plan; Trusted Client: with nothing more), and both were switched on by configuration that a repository's
  * Claude Code settings, or an agent with a shell on the account, can write. No setting brings them back.
  */
 
-/** The text a client's approval dialog shows for this action (praxis_approval_plan returns it, for the person to read). */
+/** The text a client's approval dialog shows for this action (flagridge_approval_plan returns it, for the person to read). */
 export const planTextOf = (request: ApprovalRequest): string => approvalMessage(request);
 
 /**

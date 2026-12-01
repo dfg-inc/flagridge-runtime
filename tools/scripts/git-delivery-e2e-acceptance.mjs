@@ -2,7 +2,7 @@
 /**
  * Full GitHub Delivery E2E on a consumer-like fixture.
  * Real git (bare remote + insteadOf SSH URL). GitHub API is mocked.
- * Does not touch praxis-test, live GitHub, or Jira PRX-1..4.
+ * Does not touch flagridge-test, live GitHub, or Jira PRX-1..4.
  */
 import {
   createServer,
@@ -36,7 +36,7 @@ import {
   readJournal,
   VCS_CODES,
   verifyCommittedReproducibility,
-} from "@praxis/vcs";
+} from "@flagridge/vcs";
 import { installTestApprovals } from "./test-approval.mjs";
 import {
   attachSshLikeRemote,
@@ -65,7 +65,7 @@ const applyMergeRequest = guarded("applyMergeRequest", "merge_request", rawApply
 const applyPublish = guarded("applyPublish", "git_push", rawApplyPublish);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const CONSUMER = join(homedir(), "praxis-acceptance", "praxis-test");
+const CONSUMER = join(homedir(), "flagridge-acceptance", "flagridge-test");
 const CONSUMER_HEAD = "b96e9d1e44b1ea7663c399fbe7f41fd3f4992e57";
 const steps = [];
 const blocked = [];
@@ -92,7 +92,7 @@ function assertConsumerUntouched(before) {
   if (!before) return;
   const after = consumerSnapshot();
   if (after.head !== before.head || after.branch !== before.branch || after.status !== before.status) {
-    fail("LIVE consumer praxis-test was mutated");
+    fail("LIVE consumer flagridge-test was mutated");
   }
 }
 
@@ -131,7 +131,7 @@ const consumerBefore = consumerSnapshot();
   if (basePrev.force !== false) fail("3 force");
   if (!basePrev.remoteEmpty) fail("3 remoteEmpty");
   if (basePrev.existingRefs.length) fail("3 existing refs");
-  if (!basePrev.githubRepository.includes("praxis-acceptance-test")) fail("3 github repo");
+  if (!basePrev.githubRepository.includes("flagridge-acceptance-test")) fail("3 github repo");
   prove("3. Baseline Preview");
 
   const baseApply = await applyPublish({ ...inputs, mode: "baseline", previewFingerprint: basePrev.previewFingerprint });
@@ -237,7 +237,7 @@ const consumerBefore = consumerSnapshot();
   if (JSON.stringify(journal).includes("ghp_") || JSON.stringify(journal).includes("github_pat_")) fail("19 token stored");
   prove("19. Read Delivery Journal");
 
-  if (names.some((p) => p.startsWith(".praxis") || p === ".npmrc" || p === ".project" || p === "package.json")) {
+  if (names.some((p) => p.startsWith(".flagridge") || p === ".npmrc" || p === ".project" || p === "package.json")) {
     fail("20 unintended files");
   }
   prove("20. Verify no unintended files");
@@ -268,7 +268,7 @@ const consumerBefore = consumerSnapshot();
 
   const gitLocalPath = [
     join(root, "plugins/vcs/src/git-local.ts"),
-    join(root, "node_modules/@praxis/vcs/dist/git-local.js"),
+    join(root, "node_modules/@flagridge/vcs/dist/git-local.js"),
   ].find((p) => existsSync(p));
   if (!gitLocalPath) fail("24 missing git-local");
   const gitLocal = readFileSync(gitLocalPath, "utf8");
@@ -297,7 +297,7 @@ const consumerBefore = consumerSnapshot();
 }
 
 {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-e2e-neg-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-e2e-neg-"));
   git(repo, ["init", "-b", "master"]);
   git(repo, ["config", "user.name", "Dev"]);
   git(repo, ["config", "user.email", "dev@example.com"]);
@@ -383,8 +383,8 @@ const consumerBefore = consumerSnapshot();
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   spawnSync("npm run build --workspaces --if-present", { cwd: root, shell: true, encoding: "utf8" });
   const dist = await packClaudeExtension(version);
-  const mcpbPath = dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb");
-  const dest = mkdtempSync(join(tmpdir(), "praxis-e2e-mcpb-"));
+  const mcpbPath = dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb");
+  const dest = mkdtempSync(join(tmpdir(), "flagridge-e2e-mcpb-"));
   const extracted = extractMcpbRuntime(mcpbPath, dest);
   if (existsSync(join(extracted.dest, "node_modules"))) fail("extracted MCPB contains node_modules");
   const fixture = buildConsumerLikeFixture();
@@ -399,10 +399,10 @@ const consumerBefore = consumerSnapshot();
     env: {
       ...hostedCleanEnv(extracted.dest),
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`,
-      PRAXIS_SKIP_DOTENV: "1",
-      PRAXIS_GITHUB_TOKEN: "test-token-not-a-real-pat",
-      PRAXIS_GITHUB_API_URL: mock.apiUrl,
-      PRAXIS_GIT_PROVIDER: "github",
+      FLAGRIDGE_SKIP_DOTENV: "1",
+      FLAGRIDGE_GITHUB_TOKEN: "test-token-not-a-real-pat",
+      FLAGRIDGE_GITHUB_API_URL: mock.apiUrl,
+      FLAGRIDGE_GIT_PROVIDER: "github",
       // No approval dialog in this client: every protected call is refused, so nothing can reach the remote.
       GIT_TERMINAL_PROMPT: "0",
       GIT_SSH_COMMAND: "false",
@@ -413,9 +413,9 @@ const consumerBefore = consumerSnapshot();
   });
   try {
     const call = async (name, args) => parseDoctorEnvelope(await session.client.callTool({ name, arguments: args }));
-    const st = await call("praxis_developer_git_status", { workPackage: WP, repo: fixture.repo });
+    const st = await call("flagridge_developer_git_status", { workPackage: WP, repo: fixture.repo });
     if (!st?.ok) fail(`MCPB status ${JSON.stringify(st)}`);
-    const bp = await call("praxis_developer_git_publish_preview", {
+    const bp = await call("flagridge_developer_git_publish_preview", {
       workPackage: WP,
       repo: fixture.repo,
       mode: "baseline",
@@ -432,29 +432,29 @@ const consumerBefore = consumerSnapshot();
       return result;
     };
     const headBefore = git(fixture.repo, ["rev-parse", "HEAD"]).stdout;
-    const ba = await refused("praxis_developer_git_publish", {
+    const ba = await refused("flagridge_developer_git_publish", {
       workPackage: WP, repo: fixture.repo, mode: "baseline", confirmation: "YES", previewFingerprint: bp.data.previewFingerprint,
     }, "baseline publish");
     if (git(bare, ["for-each-ref"]).stdout.trim() !== "") fail("MCPB refused publish still reached the remote");
-    const fp = await call("praxis_developer_git_preview", { workPackage: WP, repo: fixture.repo });
+    const fp = await call("flagridge_developer_git_preview", { workPackage: WP, repo: fixture.repo });
     if (!fp?.ok || !fp.data?.previewFingerprint) fail("MCPB feature preview");
-    const fc = await refused("praxis_developer_git_commit", {
+    const fc = await refused("flagridge_developer_git_commit", {
       workPackage: WP, repo: fixture.repo, confirmation: "YES", previewFingerprint: fp.data.previewFingerprint,
     }, "commit");
     if (git(fixture.repo, ["rev-parse", "HEAD"]).stdout !== headBefore) fail("MCPB refused commit still moved HEAD");
-    const mrp = await call("praxis_developer_git_merge_request_preview", { workPackage: WP, repo: fixture.repo, provider: "github" });
+    const mrp = await call("flagridge_developer_git_merge_request_preview", { workPackage: WP, repo: fixture.repo, provider: "github" });
     // Nothing was pushed, so there is nothing to open a pull request from: the preview must say so.
     if (mrp?.ok !== false || mrp.code !== "GIT_PUSH_BLOCKED") fail(`MCPB merge request preview ${JSON.stringify(mrp)}`);
-    const mr = await refused("praxis_developer_git_merge_request", {
+    const mr = await refused("flagridge_developer_git_merge_request", {
       workPackage: WP, repo: fixture.repo, confirmation: "YES", previewFingerprint: `sha256:${"0".repeat(64)}`, provider: "github",
     }, "merge request", ["GIT_PUSH_BLOCKED"]);
-    const ds = await call("praxis_developer_git_delivery_status", { workPackage: WP, repo: fixture.repo });
+    const ds = await call("flagridge_developer_git_delivery_status", { workPackage: WP, repo: fixture.repo });
     if (ds.data?.journal?.ciStatus === "success") fail("MCPB fake CI");
     const dump = JSON.stringify({ st, bp, ba, fp, fc, mrp, mr, ds });
     if (/github_pat_|ghp_[A-Za-z0-9]{10,}|ATATT3x/.test(dump)) fail("MCPB leaked token");
     // The same fixture, now with a client that can show the approval dialog: Reject pushes nothing, Approve pushes exactly
     // the previewed baseline.
-    const dialogEnv = { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, PRAXIS_SKIP_DOTENV: "1", PRAXIS_GITHUB_TOKEN: "test-token-not-a-real-pat", PRAXIS_GITHUB_API_URL: mock.apiUrl, PRAXIS_GIT_PROVIDER: "github", GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "false" };
+    const dialogEnv = { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, FLAGRIDGE_SKIP_DOTENV: "1", FLAGRIDGE_GITHUB_TOKEN: "test-token-not-a-real-pat", FLAGRIDGE_GITHUB_API_URL: mock.apiUrl, FLAGRIDGE_GIT_PROVIDER: "github", GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "false" };
     let answerNext = { action: "decline" };
     const dialogSession = await connectOfficialMcp({
       command: process.execPath,
@@ -469,15 +469,15 @@ const consumerBefore = consumerSnapshot();
     try {
       const dcall = async (name, args) => parseDoctorEnvelope(await dialogSession.client.callTool({ name, arguments: args }));
       const baseline = { workPackage: WP, repo: fixture.repo, mode: "baseline", provider: "github" };
-      const dpreview = await dcall("praxis_developer_git_publish_preview", baseline);
+      const dpreview = await dcall("flagridge_developer_git_publish_preview", baseline);
       if (!dpreview?.ok) fail(`MCPB dialog baseline preview ${JSON.stringify(dpreview)}`);
       answerNext = { action: "decline" };
-      const declined = await dcall("praxis_developer_git_publish", { ...baseline, confirmation: "YES", previewFingerprint: dpreview.data.previewFingerprint });
+      const declined = await dcall("flagridge_developer_git_publish", { ...baseline, confirmation: "YES", previewFingerprint: dpreview.data.previewFingerprint });
       if (declined?.ok !== false || declined.code !== "APPROVAL_REJECTED") fail(`MCPB declined publish: ${JSON.stringify(declined)}`);
       if (git(bare, ["for-each-ref"]).stdout.trim() !== "") fail("a declined baseline publish still reached the remote");
       if (dialogSession.elicited.length !== 1 || !/main/.test(dialogSession.elicited[0].message)) fail(`the dialog did not show the publish: ${JSON.stringify(dialogSession.elicited)}`);
       answerNext = { action: "accept", content: { decision: "approve" } };
-      const approved = await dcall("praxis_developer_git_publish", { ...baseline, confirmation: "YES", previewFingerprint: dpreview.data.previewFingerprint });
+      const approved = await dcall("flagridge_developer_git_publish", { ...baseline, confirmation: "YES", previewFingerprint: dpreview.data.previewFingerprint });
       if (approved?.ok !== true) fail(`MCPB approved publish: ${JSON.stringify(approved)}`);
       const refs = git(bare, ["for-each-ref", "--format=%(refname)"]).stdout.trim().split("\n").filter(Boolean);
       if (refs.join() !== "refs/heads/main") fail(`approved baseline publish pushed ${JSON.stringify(refs)}`);

@@ -360,7 +360,7 @@ export function extractZip(buffer, dest) {
     mkdirSync(dirname(abs), { recursive: true });
     const data = readLocalFile(buffer, e);
     writeFileSync(abs, data);
-    const mode = e.name === "bin/praxis" ? 0o755 : e.mode && e.mode & 0o111 ? e.mode : 0o644;
+    const mode = e.name === "bin/flagridge" ? 0o755 : e.mode && e.mode & 0o111 ? e.mode : 0o644;
     try {
       chmodSync(abs, mode);
     } catch {

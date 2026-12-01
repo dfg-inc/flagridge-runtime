@@ -76,7 +76,7 @@ if (
   buildAllPluginArtifacts(mirror);
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-dev-gov-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-dev-gov-pack-"));
 const tgzPaths = [];
 for (const id of ["ba", "architect", "developer"]) {
   const dest = join(packBase, id);
@@ -88,25 +88,25 @@ for (const id of ["ba", "architect", "developer"]) {
   tgzPaths.push(join(dest, tgz));
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-dev-gov-"));
-write(join(consumer, "package.json"), { name: "praxis-dev-gov", private: true });
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-dev-gov-"));
+write(join(consumer, "package.json"), { name: "flagridge-dev-gov", private: true });
 const install = run(
   `npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`,
   consumer,
 );
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const gov = join(consumer, "node_modules/@praxis/developer/tools/developer-governance.mjs");
-const accept = join(consumer, "node_modules/@praxis/developer/tools/accept-work-package.mjs");
+const gov = join(consumer, "node_modules/@flagridge/developer/tools/developer-governance.mjs");
+const accept = join(consumer, "node_modules/@flagridge/developer/tools/accept-work-package.mjs");
 const requestDev = join(
   consumer,
-  "node_modules/@praxis/developer/tools/request-architecture-deviation.mjs",
+  "node_modules/@flagridge/developer/tools/request-architecture-deviation.mjs",
 );
 const archGov = join(
   consumer,
-  "node_modules/@praxis/architect/tools/architecture-governance.mjs",
+  "node_modules/@flagridge/architect/tools/architecture-governance.mjs",
 );
-const pluginRoot = join(consumer, "node_modules/@praxis/developer");
+const pluginRoot = join(consumer, "node_modules/@flagridge/developer");
 
 function govRun(args, cwd = consumer) {
   return run(`node "${gov}" ${args}`, cwd);

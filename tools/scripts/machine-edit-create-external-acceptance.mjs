@@ -55,13 +55,13 @@ function parseLastJson(text) {
   throw new Error(`no JSON in:\n${text}`);
 }
 
-if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
+if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
   console.log("building plugin artifacts…");
   buildAllPluginArtifacts(mirror);
 }
 
 const PLUGIN_IDS = ["ba", "architect", "developer"];
-const packBase = mkdtempSync(join(tmpdir(), "praxis-ec-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-ec-pack-"));
 const tgzPaths = [];
 for (const id of PLUGIN_IDS) {
   const dest = join(packBase, id);
@@ -73,26 +73,26 @@ for (const id of PLUGIN_IDS) {
   tgzPaths.push(join(dest, tgz));
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-ec-ext-"));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-ec-ext-"));
 writeFileSync(
   join(consumer, "package.json"),
-  JSON.stringify({ name: "praxis-ec-ext", private: true }, null, 2),
+  JSON.stringify({ name: "flagridge-ec-ext", private: true }, null, 2),
 );
 const install = run(`npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`, consumer);
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const baCli = join(consumer, "node_modules/@praxis/ba/bin/praxis-ba.cjs");
+const baCli = join(consumer, "node_modules/@flagridge/ba/bin/flagridge-ba.cjs");
 const archTool = join(
   consumer,
-  "node_modules/@praxis/architect/tools/build-architecture-package.mjs",
+  "node_modules/@flagridge/architect/tools/build-architecture-package.mjs",
 );
 const runWp = join(
   consumer,
-  "node_modules/@praxis/developer/tools/run-work-package.mjs",
+  "node_modules/@flagridge/developer/tools/run-work-package.mjs",
 );
 const applyLib = join(
   consumer,
-  "node_modules/@praxis/developer/tools/lib/apply-change-spec.mjs",
+  "node_modules/@flagridge/developer/tools/lib/apply-change-spec.mjs",
 );
 if (!existsSync(applyLib)) fail("apply-change-spec.mjs missing from package");
 
@@ -112,7 +112,7 @@ const design = join(project, "design");
 }
 
 const emit = run(
-  `node "${join(consumer, "node_modules/@praxis/ba/tools/emit-architect-handoff.mjs")}" --repo "${canon}" --wp ${wpId}`,
+  `node "${join(consumer, "node_modules/@flagridge/ba/tools/emit-architect-handoff.mjs")}" --repo "${canon}" --wp ${wpId}`,
   project,
 );
 if (!emit.ok) fail(`BA emit failed:\n${emit.stderr}`);

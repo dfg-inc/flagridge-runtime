@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Product role Skills for Claude UI must use MCP tools, not the Praxis CLI.
+ * Product role Skills for Claude UI must use MCP tools, not the Flagridge CLI.
  */
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -11,7 +11,7 @@ const ROLES = ["ba", "architect", "developer", "quality"];
 const FORBIDDEN_PRIVATE = [
   /plugins\/jira\/tools\//,
   /jira-workflow\.mjs/,
-  /tools\/praxis\.mjs/,
+  /tools\/flagridge\.mjs/,
 ];
 
 const UI_SKILLS = {
@@ -45,65 +45,65 @@ const UI_SKILLS = {
 };
 
 const FORBIDDEN_CLI = [
-  /\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/praxis/,
-  /\bbin\/praxis\b/,
-  /praxis ba preview/,
-  /praxis ba apply/,
-  /praxis architect preview/,
-  /praxis architect apply/,
-  /praxis developer claim/,
-  /praxis quality review/,
-  /praxis doctor --json/,
+  /\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/flagridge/,
+  /\bbin\/flagridge\b/,
+  /flagridge ba preview/,
+  /flagridge ba apply/,
+  /flagridge architect preview/,
+  /flagridge architect apply/,
+  /flagridge developer claim/,
+  /flagridge quality review/,
+  /flagridge doctor --json/,
   /launchctl setenv/,
   /source \.env/,
 ];
 
 const ROLE_FORBIDDEN_TOOLS = {
   ba: [
-    "praxis_architect_preview",
-    "praxis_architect_apply",
-    "praxis_developer_claim",
-    "praxis_developer_complete",
-    "praxis_quality_review",
-    "praxis_quality_apply_preview",
-    "praxis_quality_apply",
-    "praxis_quality_apply_status",
-    "praxis_quality_review_show",
-    "praxis_quality_ensure",
-    "praxis_work_package_list",
-    "praxis_work_package_show",
+    "flagridge_architect_preview",
+    "flagridge_architect_apply",
+    "flagridge_developer_claim",
+    "flagridge_developer_complete",
+    "flagridge_quality_review",
+    "flagridge_quality_apply_preview",
+    "flagridge_quality_apply",
+    "flagridge_quality_apply_status",
+    "flagridge_quality_review_show",
+    "flagridge_quality_ensure",
+    "flagridge_work_package_list",
+    "flagridge_work_package_show",
   ],
   architect: [
-    "praxis_ba_preview",
-    "praxis_ba_apply",
-    "praxis_developer_claim",
-    "praxis_developer_complete",
-    "praxis_quality_review",
-    "praxis_quality_apply_preview",
-    "praxis_quality_apply",
-    "praxis_quality_apply_status",
-    "praxis_quality_review_show",
-    "praxis_quality_ensure",
+    "flagridge_ba_preview",
+    "flagridge_ba_apply",
+    "flagridge_developer_claim",
+    "flagridge_developer_complete",
+    "flagridge_quality_review",
+    "flagridge_quality_apply_preview",
+    "flagridge_quality_apply",
+    "flagridge_quality_apply_status",
+    "flagridge_quality_review_show",
+    "flagridge_quality_ensure",
   ],
   developer: [
-    "praxis_ba_preview",
-    "praxis_ba_apply",
-    "praxis_architect_preview",
-    "praxis_architect_apply",
-    "praxis_quality_review",
-    "praxis_quality_apply_preview",
-    "praxis_quality_apply",
-    "praxis_quality_apply_status",
-    "praxis_quality_review_show",
-    "praxis_quality_ensure",
+    "flagridge_ba_preview",
+    "flagridge_ba_apply",
+    "flagridge_architect_preview",
+    "flagridge_architect_apply",
+    "flagridge_quality_review",
+    "flagridge_quality_apply_preview",
+    "flagridge_quality_apply",
+    "flagridge_quality_apply_status",
+    "flagridge_quality_review_show",
+    "flagridge_quality_ensure",
   ],
   quality: [
-    "praxis_ba_preview",
-    "praxis_ba_apply",
-    "praxis_architect_preview",
-    "praxis_architect_apply",
-    "praxis_developer_claim",
-    "praxis_developer_complete",
+    "flagridge_ba_preview",
+    "flagridge_ba_apply",
+    "flagridge_architect_preview",
+    "flagridge_architect_apply",
+    "flagridge_developer_claim",
+    "flagridge_developer_complete",
   ],
 };
 
@@ -139,17 +139,17 @@ for (const role of ROLES) {
         violations.push(`${relative(root, file)} teaches CLI (${re})`);
       }
     }
-    if (!/praxis_[a-z_]+/.test(text)) {
+    if (!/flagridge_[a-z_]+/.test(text)) {
       violations.push(`${relative(root, file)} does not invoke MCP tools`);
     }
-    if (!text.includes("PRAXIS_RUNTIME_UNAVAILABLE")) {
-      violations.push(`${relative(root, file)} missing PRAXIS_RUNTIME_UNAVAILABLE`);
+    if (!text.includes("FLAGRIDGE_RUNTIME_UNAVAILABLE")) {
+      violations.push(`${relative(root, file)} missing FLAGRIDGE_RUNTIME_UNAVAILABLE`);
     }
     if (!text.includes("JIRA_CONFIG_UNAVAILABLE")) {
       violations.push(`${relative(root, file)} missing JIRA_CONFIG_UNAVAILABLE`);
     }
-    if (!/Praxis Runtime/.test(text)) {
-      violations.push(`${relative(root, file)} does not mention Praxis Runtime`);
+    if (!/Flagridge Runtime/.test(text)) {
+      violations.push(`${relative(root, file)} does not mention Flagridge Runtime`);
     }
     for (const tool of ROLE_FORBIDDEN_TOOLS[role]) {
       if (text.includes(tool)) {
@@ -161,14 +161,14 @@ for (const role of ROLES) {
         violations.push(`${relative(root, file)} missing human approval gate`);
       }
     }
-    if (/(praxis_ba_apply|praxis_architect_apply|praxis_developer_claim|praxis_quality_apply|praxis_developer_git_commit|praxis_developer_git_publish|praxis_developer_git_connect_apply|praxis_developer_git_merge_request)/.test(text)) {
+    if (/(flagridge_ba_apply|flagridge_architect_apply|flagridge_developer_claim|flagridge_quality_apply|flagridge_developer_git_commit|flagridge_developer_git_publish|flagridge_developer_git_connect_apply|flagridge_developer_git_merge_request)/.test(text)) {
       if (!/approval|confirm|wait|STOP|Do not .*apply/i.test(text)) {
         violations.push(`${relative(root, file)} write tool without human gate language`);
       }
     }
-    if (role === "architect" && text.includes("praxis_architect_preview")) {
+    if (role === "architect" && text.includes("flagridge_architect_preview")) {
       if (!/workPackageId/.test(text)) {
-        violations.push(`${relative(root, file)} calls praxis_architect_preview without workPackageId scope`);
+        violations.push(`${relative(root, file)} calls flagridge_architect_preview without workPackageId scope`);
       }
       if (!/scope|explicit|not a hint/i.test(text)) {
         violations.push(`${relative(root, file)} does not treat workPackageId as explicit scope`);

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   exportStandalone,
-  praxisVersion,
+  flagridgeVersion,
   scanStandaloneLeaks,
   STANDALONE_SCHEMA_VERSION,
 } from "./export-standalone.mjs";
@@ -20,8 +20,8 @@ function fail(msg) {
   process.exit(1);
 }
 
-const version = praxisVersion();
-const base = mkdtempSync(join(tmpdir(), "praxis-verify-standalone-"));
+const version = flagridgeVersion();
+const base = mkdtempSync(join(tmpdir(), "flagridge-verify-standalone-"));
 
 try {
   const ba = exportStandalone("ba", join(base, "ba"));
@@ -33,9 +33,9 @@ try {
       result: ba,
       required: [
         "package.json",
-        "praxis-standalone-manifest.json",
+        "flagridge-standalone-manifest.json",
         "tools/session-bootstrap.mjs",
-        "canon-graph/bin/praxis-ba.mjs",
+        "canon-graph/bin/flagridge-ba.mjs",
         "canon-graph/package.json",
         "skills/session-start/SKILL.md",
         "LICENSE",
@@ -49,7 +49,7 @@ try {
       result: dev,
       required: [
         "package.json",
-        "praxis-standalone-manifest.json",
+        "flagridge-standalone-manifest.json",
         "tools/session-bootstrap.mjs",
         "tools/developer-governance.mjs",
         "test/developer-governance.test.mjs",
@@ -68,14 +68,14 @@ try {
     if (!m.sourceCommit || m.sourceCommit === "unknown") {
       fail(`${component} missing sourceCommit`);
     }
-    if (m.generatedFrom !== "praxis-monorepo") fail(`${component} generatedFrom`);
+    if (m.generatedFrom !== "flagridge-monorepo") fail(`${component} generatedFrom`);
     for (const rel of required) {
       if (!existsSync(join(result.dest, rel))) fail(`${component} missing ${rel}`);
     }
     const pkg = JSON.parse(readFileSync(join(result.dest, "package.json"), "utf8"));
     if (pkg.version !== version) fail(`${component} package.json version`);
     for (const [name, range] of Object.entries(pkg.dependencies ?? {})) {
-      if (name.startsWith("@praxis/") && (range === "*" || !String(range).startsWith("file:./vendor/"))) {
+      if (name.startsWith("@flagridge/") && (range === "*" || !String(range).startsWith("file:./vendor/"))) {
         fail(`${component} dep ${name} is not a vendor tgz pin (${range})`);
       }
     }

@@ -55,10 +55,10 @@ const {
   resolveQualityChildRuntime,
   waitForChildStart,
   isElectronHelperExecutable,
-} = await import("../../node_modules/@praxis/cli/dist/quality-ensure.js");
-const { discoverQualityInputs } = await import("@praxis/jira/workflow");
-const { doctorOp, qualityEnsureOp, PraxisOpError } =
-  await import("@praxis/cli/operations");
+} = await import("../../node_modules/@flagridge/cli/dist/quality-ensure.js");
+const { discoverQualityInputs } = await import("@flagridge/jira/workflow");
+const { doctorOp, qualityEnsureOp, FlagridgeOpError } =
+  await import("@flagridge/cli/operations");
 
 function freePort() {
   return new Promise((resolvePromise, reject) => {
@@ -214,16 +214,16 @@ const cases = {
 };
 
 const packed = await packClaudeExtension(version);
-const outside = mkdtempSync(join(tmpdir(), "praxis-quality-mcpb-"));
+const outside = mkdtempSync(join(tmpdir(), "flagridge-quality-mcpb-"));
 const extracted = extractMcpbRuntime(packed.mcpbPath, join(outside, "unpack"));
-if (!existsSync(extracted.quality)) fail("F: extracted MCPB missing praxis-quality.cjs");
+if (!existsSync(extracted.quality)) fail("F: extracted MCPB missing flagridge-quality.cjs");
 if (!existsSync(extracted.wasm)) fail("F: extracted MCPB missing sql-wasm.wasm");
 const qualitySrc = readFileSync(extracted.quality, "utf8");
-if (qualitySrc.includes("/work/praxis/node_modules")) {
+if (qualitySrc.includes("/work/flagridge/node_modules")) {
   fail("F: Quality bundle embeds monorepo node_modules");
 }
-if (qualitySrc.includes("node_modules/@praxis/quality-service")) {
-  fail("F: Quality bundle still references monorepo @praxis/quality-service");
+if (qualitySrc.includes("node_modules/@flagridge/quality-service")) {
+  fail("F: Quality bundle still references monorepo @flagridge/quality-service");
 }
 if (qualitySrc.length < 1000) fail("F: Quality bundle looks empty");
 if (!existsSync(join(extracted.dest, "node_modules"))) {
@@ -238,7 +238,7 @@ if (parentProbe.moduleLoad !== "success") {
 if (parentProbe.execPath !== process.execPath) fail("A: parent execPath mismatch");
 cases.A = true;
 
-const fakeDir = mkdtempSync(join(tmpdir(), "praxis-fake-node-"));
+const fakeDir = mkdtempSync(join(tmpdir(), "flagridge-fake-node-"));
 const fakeNode = writeFakeNodeWithoutSqlite(fakeDir);
 const noSqliteProbe = probeSqliteWithExecutable(fakeNode);
 if (noSqliteProbe.moduleLoad !== "failure") fail(`B: fake node unexpectedly loaded sqlite ${JSON.stringify(noSqliteProbe)}`);
@@ -257,23 +257,23 @@ cases.C = true;
 const runtime = resolveQualityChildRuntime();
 if (!runtime.parent.execPath || !runtime.execPath) fail("D: missing parent/child executable");
 if (runtime.parent.version !== process.version) fail("D: parent version mismatch");
-const previousNode = process.env.PRAXIS_QUALITY_NODE;
-process.env.PRAXIS_QUALITY_NODE = fakeNode;
+const previousNode = process.env.FLAGRIDGE_QUALITY_NODE;
+process.env.FLAGRIDGE_QUALITY_NODE = fakeNode;
 const mismatched = resolveQualityChildRuntime();
-if (mismatched.execPath !== fakeNode) fail(`D: PRAXIS_QUALITY_NODE ignored (${mismatched.execPath})`);
+if (mismatched.execPath !== fakeNode) fail(`D: FLAGRIDGE_QUALITY_NODE ignored (${mismatched.execPath})`);
 if (mismatched.parent.execPath === mismatched.execPath) fail("D: parent and child execPath should differ under override");
-if (previousNode === undefined) delete process.env.PRAXIS_QUALITY_NODE;
-else process.env.PRAXIS_QUALITY_NODE = previousNode;
+if (previousNode === undefined) delete process.env.FLAGRIDGE_QUALITY_NODE;
+else process.env.FLAGRIDGE_QUALITY_NODE = previousNode;
 cases.D = true;
 
-const sqljsRepo = consumerRepo("praxis-q-sqljs-");
+const sqljsRepo = consumerRepo("flagridge-q-sqljs-");
 const sqljsPort = await freePort();
-const prevSqlite = process.env.PRAXIS_QUALITY_SQLITE;
-const prevEntry = process.env.PRAXIS_QUALITY_ENTRY;
-const prevPort = process.env.PRAXIS_QUALITY_PORT;
-process.env.PRAXIS_QUALITY_SQLITE = "sqljs";
-process.env.PRAXIS_QUALITY_ENTRY = extracted.quality;
-process.env.PRAXIS_QUALITY_PORT = String(sqljsPort);
+const prevSqlite = process.env.FLAGRIDGE_QUALITY_SQLITE;
+const prevEntry = process.env.FLAGRIDGE_QUALITY_ENTRY;
+const prevPort = process.env.FLAGRIDGE_QUALITY_PORT;
+process.env.FLAGRIDGE_QUALITY_SQLITE = "sqljs";
+process.env.FLAGRIDGE_QUALITY_ENTRY = extracted.quality;
+process.env.FLAGRIDGE_QUALITY_PORT = String(sqljsPort);
 try {
   const started = await ensureQuality({ repo: sqljsRepo });
   if (!["started", "healthy"].includes(started.status)) fail(`B: sqljs ensure ${JSON.stringify(started)}`);
@@ -281,23 +281,23 @@ try {
   if (!health.ok) fail("B: sqljs health HTTP not ok");
   const body = await health.json();
   if (body.sqliteEngine !== "sqljs") fail(`B: expected sqljs engine got ${body.sqliteEngine}`);
-  if (!existsSync(join(sqljsRepo, ".praxis-quality", "quality.sqlite"))) fail("B: sqljs sqlite missing");
+  if (!existsSync(join(sqljsRepo, ".flagridge-quality", "quality.sqlite"))) fail("B: sqljs sqlite missing");
   cases.B = true;
 } finally {
   stopQuality(sqljsRepo);
   resetQualityEnsureForTests(sqljsRepo);
   rmSync(sqljsRepo, { recursive: true, force: true });
-  if (prevSqlite === undefined) delete process.env.PRAXIS_QUALITY_SQLITE;
-  else process.env.PRAXIS_QUALITY_SQLITE = prevSqlite;
-  if (prevEntry === undefined) delete process.env.PRAXIS_QUALITY_ENTRY;
-  else process.env.PRAXIS_QUALITY_ENTRY = prevEntry;
-  if (prevPort === undefined) delete process.env.PRAXIS_QUALITY_PORT;
-  else process.env.PRAXIS_QUALITY_PORT = prevPort;
+  if (prevSqlite === undefined) delete process.env.FLAGRIDGE_QUALITY_SQLITE;
+  else process.env.FLAGRIDGE_QUALITY_SQLITE = prevSqlite;
+  if (prevEntry === undefined) delete process.env.FLAGRIDGE_QUALITY_ENTRY;
+  else process.env.FLAGRIDGE_QUALITY_ENTRY = prevEntry;
+  if (prevPort === undefined) delete process.env.FLAGRIDGE_QUALITY_PORT;
+  else process.env.FLAGRIDGE_QUALITY_PORT = prevPort;
 }
 
 if (!["darwin", "linux"].includes(process.platform)) fail(`E: unsupported platform ${process.platform}`);
 if (!["arm64", "x64"].includes(process.arch)) fail(`E: unsupported arch ${process.arch}`);
-if (runtime.execPath !== process.execPath && !process.env.PRAXIS_QUALITY_NODE) {
+if (runtime.execPath !== process.execPath && !process.env.FLAGRIDGE_QUALITY_NODE) {
   fail("E: default child executable should be the MCP parent execPath");
 }
 cases.E = true;
@@ -306,14 +306,14 @@ const helperExec =
   "/Applications/Claude.app/Contents/Frameworks/Claude Helper (Plugin).app/Contents/MacOS/Claude Helper (Plugin)";
 if (!isElectronHelperExecutable(helperExec)) fail("O: Claude Helper (Plugin) path was not classified as a helper");
 if (isElectronHelperExecutable(process.execPath)) fail("O: ordinary Node CLI classified as Electron helper");
-process.env.PRAXIS_QUALITY_SIMULATED_EXEC_PATH = helperExec;
+process.env.FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH = helperExec;
 const helperRuntime = resolveQualityChildRuntime();
-delete process.env.PRAXIS_QUALITY_SIMULATED_EXEC_PATH;
+delete process.env.FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH;
 if (helperRuntime.mode !== "worker") fail(`O: expected worker mode, got ${helperRuntime.mode}`);
 if (helperRuntime.execPath !== process.execPath) fail("O: worker runtime must keep the current JS executable");
 if (helperRuntime.parent.execPath !== helperExec) fail("O: parent execPath should remain the helper path");
 
-const helperDir = mkdtempSync(join(tmpdir(), "praxis-helper-"));
+const helperDir = mkdtempSync(join(tmpdir(), "flagridge-helper-"));
 const helperBin = join(
   helperDir,
   "Claude Helper (Plugin).app",
@@ -355,7 +355,7 @@ if (!helperWait.error && helperExit.code !== 1) {
 }
 cases.O = true;
 
-const electronRepo = consumerRepo("praxis-q-electron-");
+const electronRepo = consumerRepo("flagridge-q-electron-");
 const electronPort = await freePort();
 const electronSession = await connectOfficialMcp({
   command: process.execPath,
@@ -363,8 +363,8 @@ const electronSession = await connectOfficialMcp({
   cwd: extracted.dest,
   env: {
     ...hostedCleanEnv(extracted.dest),
-    PRAXIS_QUALITY_PORT: String(electronPort),
-    PRAXIS_QUALITY_SIMULATED_EXEC_PATH: helperExec,
+    FLAGRIDGE_QUALITY_PORT: String(electronPort),
+    FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH: helperExec,
   },
   versionNegotiation: versionNegotiationModern(),
   timeoutMs: MCP_STARTUP_BUDGET_MS,
@@ -372,7 +372,7 @@ const electronSession = await connectOfficialMcp({
 });
 try {
   const statusRaw = await electronSession.client.callTool({
-    name: "praxis_quality_status",
+    name: "flagridge_quality_status",
     arguments: { repo: electronRepo },
   });
   const statusEnv = envelopeFromTool(statusRaw);
@@ -380,7 +380,7 @@ try {
     fail(`P: electron-style expected not_started ${JSON.stringify(statusEnv)}`);
   }
   const ensureRaw = await electronSession.client.callTool({
-    name: "praxis_quality_ensure",
+    name: "flagridge_quality_ensure",
     arguments: { repo: electronRepo },
   });
   const ensureEnv = envelopeFromTool(ensureRaw);
@@ -390,9 +390,9 @@ try {
   }
   const health = await fetch(ensureEnv.data.url);
   if (!health.ok) fail("P: electron-style health HTTP not ok");
-  if (!existsSync(join(electronRepo, ".praxis-quality", "quality.sqlite"))) fail("P: sqlite missing");
+  if (!existsSync(join(electronRepo, ".flagridge-quality", "quality.sqlite"))) fail("P: sqlite missing");
   const againRaw = await electronSession.client.callTool({
-    name: "praxis_quality_ensure",
+    name: "flagridge_quality_ensure",
     arguments: { repo: electronRepo },
   });
   const againEnv = envelopeFromTool(againRaw);
@@ -406,7 +406,7 @@ try {
 }
 
 {
-  const workerRepo = consumerRepo("praxis-q-worker-session-");
+  const workerRepo = consumerRepo("flagridge-q-worker-session-");
   const workerPort = await freePort();
   const workerSession = await connectOfficialMcp({
     command: process.execPath,
@@ -414,8 +414,8 @@ try {
     cwd: extracted.dest,
     env: {
       ...hostedCleanEnv(extracted.dest),
-      PRAXIS_QUALITY_PORT: String(workerPort),
-      PRAXIS_QUALITY_SIMULATED_EXEC_PATH: helperExec,
+      FLAGRIDGE_QUALITY_PORT: String(workerPort),
+      FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH: helperExec,
     },
     versionNegotiation: versionNegotiationModern(),
     timeoutMs: MCP_STARTUP_BUDGET_MS,
@@ -423,7 +423,7 @@ try {
   });
   try {
     const ensureRaw = await workerSession.client.callTool({
-      name: "praxis_quality_ensure",
+      name: "flagridge_quality_ensure",
       arguments: { repo: workerRepo },
     });
     const ensureEnv = envelopeFromTool(ensureRaw);
@@ -442,8 +442,8 @@ try {
     cwd: extracted.dest,
     env: {
       ...hostedCleanEnv(extracted.dest),
-      PRAXIS_QUALITY_PORT: String(workerPort),
-      PRAXIS_QUALITY_SIMULATED_EXEC_PATH: helperExec,
+      FLAGRIDGE_QUALITY_PORT: String(workerPort),
+      FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH: helperExec,
     },
     versionNegotiation: versionNegotiationModern(),
     timeoutMs: MCP_STARTUP_BUDGET_MS,
@@ -452,7 +452,7 @@ try {
   try {
     const ensure2 = envelopeFromTool(
       await recover.client.callTool({
-        name: "praxis_quality_ensure",
+        name: "flagridge_quality_ensure",
         arguments: { repo: workerRepo },
       }),
     );
@@ -467,7 +467,7 @@ try {
   }
 }
 
-const consumer = consumerRepo("praxis-q-consumer-");
+const consumer = consumerRepo("flagridge-q-consumer-");
 const port = await freePort();
 const pids = [];
 let startedPid;
@@ -479,7 +479,7 @@ function track(pid) {
 try {
   const mcpEnv = {
     ...hostedCleanEnv(extracted.dest),
-    PRAXIS_QUALITY_PORT: String(port),
+    FLAGRIDGE_QUALITY_PORT: String(port),
   };
   const session1 = await connectOfficialMcp({
     command: process.execPath,
@@ -492,7 +492,7 @@ try {
   });
   try {
     const statusRaw = await session1.client.callTool({
-      name: "praxis_quality_status",
+      name: "flagridge_quality_status",
       arguments: { repo: consumer },
     });
     const statusEnv = envelopeFromTool(statusRaw);
@@ -500,15 +500,15 @@ try {
       fail(`G: expected not_started, got ${JSON.stringify(statusEnv)}`);
     }
     const doctorRaw = await session1.client.callTool({
-      name: "praxis_doctor",
+      name: "flagridge_doctor",
       arguments: { repo: consumer },
     });
     const doctorEnv = envelopeFromTool(doctorRaw);
     if (doctorEnv?.data?.quality?.healthy === true) fail("G: doctor healthy before ensure");
-    if (doctorEnv?.data?.capabilities?.praxisRuntime !== "ok") fail("G: doctor runtime not ok");
+    if (doctorEnv?.data?.capabilities?.flagridgeRuntime !== "ok") fail("G: doctor runtime not ok");
 
     const ensureRaw = await session1.client.callTool({
-      name: "praxis_quality_ensure",
+      name: "flagridge_quality_ensure",
       arguments: { repo: consumer },
     });
     const ensureEnv = envelopeFromTool(ensureRaw);
@@ -526,14 +526,14 @@ try {
     if (!["node-sqlite", "sqljs"].includes(body.sqliteEngine)) {
       fail(`I: unexpected sqliteEngine ${body.sqliteEngine}`);
     }
-    if (!existsSync(join(consumer, ".praxis-quality", "quality.sqlite"))) fail("H: sqlite missing");
-    if (!existsSync(join(consumer, ".praxis-quality", "quality.json"))) fail("H: quality.json missing");
+    if (!existsSync(join(consumer, ".flagridge-quality", "quality.sqlite"))) fail("H: sqlite missing");
+    if (!existsSync(join(consumer, ".flagridge-quality", "quality.json"))) fail("H: quality.json missing");
     cases.G = true;
     cases.H = true;
     cases.I = true;
 
     const againRaw = await session1.client.callTool({
-      name: "praxis_quality_ensure",
+      name: "flagridge_quality_ensure",
       arguments: { repo: consumer },
     });
     const againEnv = envelopeFromTool(againRaw);
@@ -562,7 +562,7 @@ try {
   });
   try {
     const statusRaw = await session2.client.callTool({
-      name: "praxis_quality_status",
+      name: "flagridge_quality_status",
       arguments: { repo: consumer },
     });
     const statusEnv = envelopeFromTool(statusRaw);
@@ -570,15 +570,15 @@ try {
       fail(`I: second MCP session status ${JSON.stringify(statusEnv)}`);
     }
     const doctorRaw = await session2.client.callTool({
-      name: "praxis_doctor",
+      name: "flagridge_doctor",
       arguments: { repo: consumer },
     });
     const doctorEnv = envelopeFromTool(doctorRaw);
     if (doctorEnv?.data?.quality?.healthy !== true) {
       fail(`doctor after ensure ${JSON.stringify(doctorEnv?.data?.quality)}`);
     }
-    if (JSON.stringify(doctorEnv).includes("PRAXIS_JIRA_TOKEN=")) fail("secret leaked");
-    if (JSON.stringify(doctorEnv).toLowerCase().includes("praxis_quality_review")) {
+    if (JSON.stringify(doctorEnv).includes("FLAGRIDGE_JIRA_TOKEN=")) fail("secret leaked");
+    if (JSON.stringify(doctorEnv).toLowerCase().includes("flagridge_quality_review")) {
       /* doctor must not imply review ran */
     }
   } finally {
@@ -592,36 +592,36 @@ try {
   cases.L = true;
   cases.M = true;
 
-  const missingRepo = consumerRepo("praxis-q-missing-");
+  const missingRepo = consumerRepo("flagridge-q-missing-");
   const missingPort = await freePort();
-  process.env.PRAXIS_QUALITY_ENTRY = join(missingRepo, "missing-quality.cjs");
-  process.env.PRAXIS_QUALITY_PORT = String(missingPort);
+  process.env.FLAGRIDGE_QUALITY_ENTRY = join(missingRepo, "missing-quality.cjs");
+  process.env.FLAGRIDGE_QUALITY_PORT = String(missingPort);
   try {
     await qualityEnsureOp({ repo: missingRepo });
     fail("N: missing executable did not fail");
   } catch (err) {
-    if (!(err instanceof PraxisOpError) || err.code !== QUALITY_CODES.QUALITY_PACKAGE_MISSING) {
+    if (!(err instanceof FlagridgeOpError) || err.code !== QUALITY_CODES.QUALITY_PACKAGE_MISSING) {
       fail(`N: expected QUALITY_PACKAGE_MISSING got ${err instanceof Error ? err.message : err}`);
     }
     if (String(err.message).includes("requires Node.js 22+")) fail("N: misleading Node 22+ message");
   } finally {
-    delete process.env.PRAXIS_QUALITY_ENTRY;
-    process.env.PRAXIS_QUALITY_PORT = String(port);
+    delete process.env.FLAGRIDGE_QUALITY_ENTRY;
+    process.env.FLAGRIDGE_QUALITY_PORT = String(port);
     rmSync(missingRepo, { recursive: true, force: true });
   }
 
-  const crashRepo = consumerRepo("praxis-q-crash-");
+  const crashRepo = consumerRepo("flagridge-q-crash-");
   const crashPort = await freePort();
   const crash = join(crashRepo, "crash.cjs");
   writeFileSync(crash, "process.exit(1);\n");
-  process.env.PRAXIS_QUALITY_ENTRY = crash;
-  process.env.PRAXIS_QUALITY_PORT = String(crashPort);
+  process.env.FLAGRIDGE_QUALITY_ENTRY = crash;
+  process.env.FLAGRIDGE_QUALITY_PORT = String(crashPort);
   try {
     await qualityEnsureOp({ repo: crashRepo });
     fail("N: crash did not fail");
   } catch (err) {
-    if (!(err instanceof PraxisOpError) || err.code !== QUALITY_CODES.QUALITY_PROCESS_EXITED) {
-      fail(`N: expected QUALITY_PROCESS_EXITED got ${err instanceof PraxisOpError ? err.code : err}`);
+    if (!(err instanceof FlagridgeOpError) || err.code !== QUALITY_CODES.QUALITY_PROCESS_EXITED) {
+      fail(`N: expected QUALITY_PROCESS_EXITED got ${err instanceof FlagridgeOpError ? err.code : err}`);
     }
     if (err.details?.exitCode !== 1) fail("N: crash missing exitCode");
     if (!err.details?.nodeExecutable) fail("N: crash missing nodeExecutable");
@@ -629,53 +629,53 @@ try {
     if (typeof err.durationMs !== "number") fail("N: crash missing durationMs");
     if (String(err.message).includes("requires Node.js 22+")) fail("N: crash used Node 22+ message");
   } finally {
-    delete process.env.PRAXIS_QUALITY_ENTRY;
-    process.env.PRAXIS_QUALITY_PORT = String(port);
+    delete process.env.FLAGRIDGE_QUALITY_ENTRY;
+    process.env.FLAGRIDGE_QUALITY_PORT = String(port);
     resetQualityEnsureForTests(crashRepo);
     rmSync(crashRepo, { recursive: true, force: true });
   }
 
-  const conflictRepo = consumerRepo("praxis-q-port-");
+  const conflictRepo = consumerRepo("flagridge-q-port-");
   const conflictPort = await freePort();
-  process.env.PRAXIS_QUALITY_PORT = String(conflictPort);
-  process.env.PRAXIS_QUALITY_ENTRY = join(root, "apps/quality-service/dist/main.js");
+  process.env.FLAGRIDGE_QUALITY_PORT = String(conflictPort);
+  process.env.FLAGRIDGE_QUALITY_ENTRY = join(root, "apps/quality-service/dist/main.js");
   const release = await occupyPort(conflictPort);
   try {
     await qualityEnsureOp({ repo: conflictRepo });
     fail("N: occupied port did not fail");
   } catch (err) {
-    if (!(err instanceof PraxisOpError) || err.code !== QUALITY_CODES.QUALITY_PORT_UNAVAILABLE) {
-      fail(`N: expected QUALITY_PORT_UNAVAILABLE got ${err instanceof PraxisOpError ? err.code : err}`);
+    if (!(err instanceof FlagridgeOpError) || err.code !== QUALITY_CODES.QUALITY_PORT_UNAVAILABLE) {
+      fail(`N: expected QUALITY_PORT_UNAVAILABLE got ${err instanceof FlagridgeOpError ? err.code : err}`);
     }
   } finally {
     await release();
-    process.env.PRAXIS_QUALITY_PORT = String(port);
-    delete process.env.PRAXIS_QUALITY_ENTRY;
+    process.env.FLAGRIDGE_QUALITY_PORT = String(port);
+    delete process.env.FLAGRIDGE_QUALITY_ENTRY;
     rmSync(conflictRepo, { recursive: true, force: true });
   }
 
-  const hangRepo = consumerRepo("praxis-q-hang-");
+  const hangRepo = consumerRepo("flagridge-q-hang-");
   const hangPort = await freePort();
   const hang = join(hangRepo, "hang.cjs");
   writeFileSync(hang, "setInterval(() => {}, 10000);\n");
-  process.env.PRAXIS_QUALITY_ENTRY = hang;
-  process.env.PRAXIS_QUALITY_PORT = String(hangPort);
-  process.env.PRAXIS_QUALITY_STARTUP_TIMEOUT_MS = "700";
+  process.env.FLAGRIDGE_QUALITY_ENTRY = hang;
+  process.env.FLAGRIDGE_QUALITY_PORT = String(hangPort);
+  process.env.FLAGRIDGE_QUALITY_STARTUP_TIMEOUT_MS = "700";
   const t0 = Date.now();
   try {
     await qualityEnsureOp({ repo: hangRepo });
     fail("N: hang did not time out");
   } catch (err) {
-    if (!(err instanceof PraxisOpError) || err.code !== QUALITY_CODES.QUALITY_HEALTH_TIMEOUT) {
-      fail(`N: expected QUALITY_HEALTH_TIMEOUT got ${err instanceof PraxisOpError ? err.code : err}`);
+    if (!(err instanceof FlagridgeOpError) || err.code !== QUALITY_CODES.QUALITY_HEALTH_TIMEOUT) {
+      fail(`N: expected QUALITY_HEALTH_TIMEOUT got ${err instanceof FlagridgeOpError ? err.code : err}`);
     }
     if (Date.now() - t0 > 5000) fail("N: timeout exceeded 5s");
     cases.N = true;
   } finally {
     stopQuality(hangRepo);
-    delete process.env.PRAXIS_QUALITY_ENTRY;
-    delete process.env.PRAXIS_QUALITY_STARTUP_TIMEOUT_MS;
-    process.env.PRAXIS_QUALITY_PORT = String(port);
+    delete process.env.FLAGRIDGE_QUALITY_ENTRY;
+    delete process.env.FLAGRIDGE_QUALITY_STARTUP_TIMEOUT_MS;
+    process.env.FLAGRIDGE_QUALITY_PORT = String(port);
     rmSync(hangRepo, { recursive: true, force: true });
   }
 
@@ -705,7 +705,7 @@ try {
   }
   let stillServing = false;
   try {
-    const state = JSON.parse(readFileSync(join(consumer, ".praxis-quality", "quality.json"), "utf8"));
+    const state = JSON.parse(readFileSync(join(consumer, ".flagridge-quality", "quality.json"), "utf8"));
     if (state?.url) {
       const r = await fetch(state.url, { signal: AbortSignal.timeout(400) });
       stillServing = r.ok;
@@ -733,12 +733,12 @@ try {
   rmSync(outside, { recursive: true, force: true });
   rmSync(consumer, { recursive: true, force: true });
   rmSync(fakeDir, { recursive: true, force: true });
-  delete process.env.PRAXIS_QUALITY_PORT;
-  delete process.env.PRAXIS_QUALITY_ENTRY;
-  delete process.env.PRAXIS_QUALITY_STARTUP_TIMEOUT_MS;
-  delete process.env.PRAXIS_QUALITY_SQLITE;
-  delete process.env.PRAXIS_QUALITY_NODE;
-  delete process.env.PRAXIS_QUALITY_SIMULATED_EXEC_PATH;
+  delete process.env.FLAGRIDGE_QUALITY_PORT;
+  delete process.env.FLAGRIDGE_QUALITY_ENTRY;
+  delete process.env.FLAGRIDGE_QUALITY_STARTUP_TIMEOUT_MS;
+  delete process.env.FLAGRIDGE_QUALITY_SQLITE;
+  delete process.env.FLAGRIDGE_QUALITY_NODE;
+  delete process.env.FLAGRIDGE_QUALITY_SIMULATED_EXEC_PATH;
 }
 
 const missing = Object.entries(cases).filter(([, ok]) => !ok).map(([id]) => id);
@@ -757,7 +757,7 @@ console.log(
       macosAcceptance: process.platform === "darwin" ? "PASS" : "HOST_SKIP_NOT_DARWIN",
       macosDesktop: "LIVE DESKTOP PENDING",
       electronStyleAcceptance: "PASS",
-      bundledQuality: "server/praxis-quality.cjs",
+      bundledQuality: "server/flagridge-quality.cjs",
       bundledWasm: "server/sql-wasm.wasm",
       parentNode: parentProbe.execPath,
       parentNodeVersion: parentProbe.version,

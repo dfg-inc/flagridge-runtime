@@ -1,21 +1,21 @@
-import { redactCredentials, redactCredentialsDeep } from "@praxis/contracts";
+import { redactCredentials, redactCredentialsDeep } from "@flagridge/contracts";
 
 /**
  * The Runtime's output boundary for credentials. One function, redactCredentials (contracts secret-redaction.ts), replaces
- * the exact value of every credential this server process holds (PRAXIS_JIRA_TOKEN, PRAXIS_GITHUB_TOKEN, PRAXIS_GITLAB_TOKEN,
- * PRAXIS_GIT_TOKEN, GITHUB_TOKEN, GH_TOKEN, GITLAB_TOKEN, and credentials registered from configuration) with
+ * the exact value of every credential this server process holds (FLAGRIDGE_JIRA_TOKEN, FLAGRIDGE_GITHUB_TOKEN, FLAGRIDGE_GITLAB_TOKEN,
+ * FLAGRIDGE_GIT_TOKEN, GITHUB_TOKEN, GH_TOKEN, GITLAB_TOKEN, and credentials registered from configuration) with
  * `[REDACTED:<NAME>]`, and it is applied where output leaves the process:
  *   - callTool's return: every tool result and every error envelope (redactEnvelope);
  *   - the protocol handler: an error thrown out of a tool call (server.ts);
  *   - process.stdout and process.stderr: every protocol message (dialogs included) and every log line (installOutputRedaction);
  *   - the diagnostics log file (diagnostics-log.ts).
  *
- * It keeps a credential value from reaching the model context through Praxis's own output by accident (repository content
+ * It keeps a credential value from reaching the model context through Flagridge's own output by accident (repository content
  * or a remote error echoing a token). It is hygiene, not a boundary: it does not stop anything that reads the token itself.
  * The variables stay in the environment this process inherited; any process started the same way, an agent's shell
- * included, has them, and any program running as the user, repository code Praxis starts included, can read this process's
+ * included, has them, and any program running as the user, repository code Flagridge starts included, can read this process's
  * initial environment (`ps -E`, `/proc/<pid>/environ`), the Desktop extension's token included, and print it in a form
- * redaction does not know. Praxis cannot remove a variable from an already inherited environment (praxis_doctor
+ * redaction does not know. Flagridge cannot remove a variable from an already inherited environment (flagridge_doctor
  * credentialExposure names them).
  */
 

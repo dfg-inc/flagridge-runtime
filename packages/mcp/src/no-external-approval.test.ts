@@ -8,11 +8,11 @@ import { describe, expect, it } from "vitest";
  */
 const root = resolve(import.meta.dirname, "../../..");
 const FORBIDDEN: Array<[RegExp, string]> = [
-  [/PRAXIS_BROKER/, "the approval broker"],
-  [/PRAXIS_SECURITY_MODE/, "the security mode switch"],
-  [/PRAXIS_APPROVAL_(PUBLIC_KEY|PRIVATE_KEY|LEDGER|AUTHORIZATION|SERVICE_ENDPOINT)/, "signed authorizations or the approval service endpoint"],
+  [/FLAGRIDGE_BROKER/, "the approval broker"],
+  [/FLAGRIDGE_SECURITY_MODE/, "the security mode switch"],
+  [/FLAGRIDGE_APPROVAL_(PUBLIC_KEY|PRIVATE_KEY|LEDGER|AUTHORIZATION|SERVICE_ENDPOINT)/, "signed authorizations or the approval service endpoint"],
   [/approval[-_ ]service/i, "the Approval Service"],
-  [/_praxisapproval|LaunchDaemon|systemctl/, "an OS account or service"],
+  [/_flagridgeapproval|LaunchDaemon|systemctl/, "an OS account or service"],
   [/webauthn/i, "WebAuthn"],
 ];
 
@@ -28,7 +28,7 @@ function sources(dir: string, out: string[] = []): string[] {
 
 describe("no mandatory external approval component in the Runtime", () => {
   const files = ["packages", "apps", "tools/scripts", "plugins"].flatMap((dir) => (existsSync(join(root, dir)) ? sources(join(root, dir)) : []));
-  const bundle = join(root, "plugins/runtime/server/praxis-mcp.cjs");
+  const bundle = join(root, "plugins/runtime/server/flagridge-mcp.cjs");
 
   for (const [pattern, what] of FORBIDDEN) {
     it(`source and the shipped bundle do not depend on ${what}`, () => {
@@ -40,6 +40,6 @@ describe("no mandatory external approval component in the Runtime", () => {
 
   it("the tool list has no approval-granting tool", () => {
     const catalog = readFileSync(join(root, "packages/mcp/src/catalog.ts"), "utf8");
-    expect(catalog).not.toMatch(/praxis_approval_confirm|praxis_approval_grant|praxis_plan_approve/);
+    expect(catalog).not.toMatch(/flagridge_approval_confirm|flagridge_approval_grant|flagridge_plan_approve/);
   });
 });

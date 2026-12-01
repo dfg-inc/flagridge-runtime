@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCiContextRequest,
   qualityServiceUnavailableStep,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 
 describe("CI/MR provider preview (WBS 6.2 readiness)", () => {
   it("builds GitHub status URL without writing", () => {

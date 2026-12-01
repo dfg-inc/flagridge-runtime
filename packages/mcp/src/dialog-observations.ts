@@ -8,13 +8,13 @@ import { dirname, join } from "node:path";
  * version is not asked through its dialog again: a protected action is refused at once, instead of an attempt that is known
  * to fail. A new client version is tried once more, so a fixed client gets its dialog back.
  *
- * Stored in the user's Praxis home (never the repository). Editing it can only make Praxis refuse sooner or ask the dialog
+ * Stored in the user's Flagridge home (never the repository). Editing it can only make Flagridge refuse sooner or ask the dialog
  * again (docs/approval-threat-model.md T15); it never approves anything.
  */
 
 export type DialogObservation = { client: string; automatic: string; latencyMs: number; at: string; count: number };
 
-const path = (): string => join(process.env.PRAXIS_STATE_HOME?.trim() || join(homedir(), ".praxis"), "clients", "approval-dialogs.json");
+const path = (): string => join(process.env.FLAGRIDGE_STATE_HOME?.trim() || join(homedir(), ".flagridge"), "clients", "approval-dialogs.json");
 
 let cache: Record<string, DialogObservation> | undefined;
 
@@ -50,7 +50,7 @@ export function noteAutoAnswer(key: string | undefined, automatic: string, laten
   try {
     const file = path();
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    writeFileSync(`${file}.tmp`, `${JSON.stringify({ about: "Clients seen answering Praxis's approval dialog without showing it; Praxis does not ask them again.", observations: all }, null, 2)}\n`, { mode: 0o600 });
+    writeFileSync(`${file}.tmp`, `${JSON.stringify({ about: "Clients seen answering Flagridge's approval dialog without showing it; Flagridge does not ask them again.", observations: all }, null, 2)}\n`, { mode: 0o600 });
     renameSync(`${file}.tmp`, file);
   } catch {
     // the in-memory note still keeps this process from retrying

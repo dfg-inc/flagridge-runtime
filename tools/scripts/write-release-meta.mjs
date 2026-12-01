@@ -5,10 +5,10 @@
  * Env:
  *   GITHUB_SHA or CI_COMMIT_SHA
  *   GITHUB_REF_NAME or CI_COMMIT_TAG (optional; defaults to v$version)
- *   PRAXIS_RELEASE_ARTIFACT_NAME
- *   PRAXIS_RELEASE_SEARCH_ROOT
- *   PRAXIS_RELEASE_PACKAGE_NAME (optional)
- *   PRAXIS_RELEASE_KIND  mcpb | zip
+ *   FLAGRIDGE_RELEASE_ARTIFACT_NAME
+ *   FLAGRIDGE_RELEASE_SEARCH_ROOT
+ *   FLAGRIDGE_RELEASE_PACKAGE_NAME (optional)
+ *   FLAGRIDGE_RELEASE_KIND  mcpb | zip
  */
 import { createHash } from "node:crypto";
 import {
@@ -73,7 +73,7 @@ function loadCompatibility(root, kind, version) {
   return {
     ...base,
     installModel: "Claude Desktop / Cowork role plugin ZIP",
-    requires: ["praxis-runtime (MCPB from dfg-inc/praxis-runtime Releases)"],
+    requires: ["flagridge-runtime (MCPB from dfg-inc/flagridge-runtime Releases)"],
     notes:
       "Skills ZIP only. Requires shared Runtime MCPB. Version independently of other products.",
   };
@@ -102,12 +102,12 @@ if (process.env.GITHUB_REF_NAME || process.env.CI_COMMIT_TAG) {
     throw new Error(`tag must match package.json version: got ${tag}, expected ${expected}`);
   }
 }
-const artifactName = required("PRAXIS_RELEASE_ARTIFACT_NAME");
-const searchRoot = required("PRAXIS_RELEASE_SEARCH_ROOT");
+const artifactName = required("FLAGRIDGE_RELEASE_ARTIFACT_NAME");
+const searchRoot = required("FLAGRIDGE_RELEASE_SEARCH_ROOT");
 const packageName =
-  process.env.PRAXIS_RELEASE_PACKAGE_NAME || pkg.name || "praxis-product";
+  process.env.FLAGRIDGE_RELEASE_PACKAGE_NAME || pkg.name || "flagridge-product";
 // an .mcpb is the Runtime extension, anything else a role plugin ZIP: the artifact decides when the kind is not given
-const kind = process.env.PRAXIS_RELEASE_KIND || (artifactName.endsWith(".mcpb") ? "mcpb" : "zip");
+const kind = process.env.FLAGRIDGE_RELEASE_KIND || (artifactName.endsWith(".mcpb") ? "mcpb" : "zip");
 
 const artifactPath = findArtifact(searchRoot, artifactName);
 const bytes = readFileSync(artifactPath);

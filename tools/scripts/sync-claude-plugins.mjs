@@ -35,9 +35,9 @@ function sha256File(file) {
 }
 
 export function claudePluginsReadme() {
-  return `# Praxis Claude plugins
+  return `# Flagridge Claude plugins
 
-Praxis Claude plugins are ready to import.
+Flagridge Claude plugins are ready to import.
 
 In Claude:
 
@@ -48,14 +48,14 @@ In Claude:
 
 Upload these files from this folder:
 
-- \`praxis-ba.zip\`
-- \`praxis-architect.zip\`
-- \`praxis-developer.zip\`
-- \`praxis-quality.zip\`
+- \`flagridge-ba.zip\`
+- \`flagridge-architect.zip\`
+- \`flagridge-developer.zip\`
+- \`flagridge-quality.zip\`
 
-Then open a supported workspace / Cowork project with repository access and invoke the matching Praxis skill.
+Then open a supported workspace / Cowork project with repository access and invoke the matching Flagridge skill.
 
-These ZIPs are skills-only. Install \`claude-extensions/praxis-runtime.mcpb\` first and configure Jira there.
+These ZIPs are skills-only. Install \`claude-extensions/flagridge-runtime.mcpb\` first and configure Jira there.
 
 You do not need \`make\`, \`npm\`, or a terminal to install the plugins.
 

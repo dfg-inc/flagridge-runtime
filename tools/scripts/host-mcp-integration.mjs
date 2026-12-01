@@ -10,8 +10,8 @@ import { mkdtempSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const marketplace = resolve(process.argv[2] || join(import.meta.dirname, "../../../praxis-marketplace/release-candidate"));
-const config = mkdtempSync(join(tmpdir(), "praxis-host-"));
+const marketplace = resolve(process.argv[2] || join(import.meta.dirname, "../../../flagridge-marketplace/release-candidate"));
+const config = mkdtempSync(join(tmpdir(), "flagridge-host-"));
 process.env.CLAUDE_CONFIG_DIR = config;
 
 function run(cmd, args) {
@@ -35,15 +35,15 @@ check("marketplace_validate", (validate.status ?? 1) === 0);
 const add = run("claude", ["plugin", "marketplace", "add", marketplace, "--scope", "user"]);
 check("marketplace_add", (add.status ?? 1) === 0);
 
-for (const name of ["praxis-runtime", "praxis-ba", "praxis-architect", "praxis-developer", "praxis-quality"]) {
-  const install = run("claude", ["plugin", "install", `${name}@praxis`, "--scope", "user"]);
+for (const name of ["flagridge-runtime", "flagridge-ba", "flagridge-architect", "flagridge-developer", "flagridge-quality"]) {
+  const install = run("claude", ["plugin", "install", `${name}@flagridge`, "--scope", "user"]);
   check(`install_${name}`, (install.status ?? 1) === 0);
 }
 
-const details = run("claude", ["plugin", "details", "praxis-runtime@praxis"]);
+const details = run("claude", ["plugin", "details", "flagridge-runtime@flagridge"]);
 check("runtime_mcp_registered", /MCP servers \(1\)/.test(details.stdout || ""));
 
-const mcp = spawnSync("bash", ["-lc", `find "${config}/plugins/cache" -name praxis-mcp.cjs | head -1`], {
+const mcp = spawnSync("bash", ["-lc", `find "${config}/plugins/cache" -name flagridge-mcp.cjs | head -1`], {
   encoding: "utf8",
 }).stdout.trim();
 check("runtime_mcp_binary_cached", Boolean(mcp));
@@ -72,8 +72,8 @@ if (mcp) {
     }, 200);
     setTimeout(() => {
       child.kill("SIGTERM");
-      const tools = (out.match(/"name":"praxis_/g) || []).length;
-      check("mcp_stdio_ready", err.includes("[praxis-mcp] ready"));
+      const tools = (out.match(/"name":"flagridge_/g) || []).length;
+      check("mcp_stdio_ready", err.includes("[flagridge-mcp] ready"));
       check("mcp_tools_discoverable", tools >= 40, `tools=${tools}`);
       // read-only doctor via direct JSON-RPC (not Claude chat)
       resolvePromise();
@@ -81,8 +81,8 @@ if (mcp) {
   });
 }
 
-const project = mkdtempSync(join(tmpdir(), "praxis-project-"));
-mkdirSync(join(project, ".praxis"), { recursive: true });
+const project = mkdtempSync(join(tmpdir(), "flagridge-project-"));
+mkdirSync(join(project, ".flagridge"), { recursive: true });
 writeFileSync(
   join(project, "MANUAL-CLAUDE-CHAT.md"),
   `# Manual Claude Code chat acceptance
@@ -92,8 +92,8 @@ Marketplace ${marketplace}
 
 In an interactive Claude Code session with this config:
 
-1. Ask Claude to call praxis_doctor
-2. Ask Claude to call praxis_project_status on ${project}
+1. Ask Claude to call flagridge_doctor
+2. Ask Claude to call flagridge_project_status on ${project}
 3. Attempt a protected apply without broker approval — expect refusal
 4. Record PASS/FAIL below
 

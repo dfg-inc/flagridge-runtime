@@ -12,14 +12,14 @@ type Envelope = { ok: boolean; errors?: string[]; data: Record<string, unknown> 
 /** Real MCP preview then apply, with a scoped host approval bound to the preview fingerprint. */
 async function step(repo: string, role: string, command: object): Promise<Envelope> {
   const previewed = (await callTool(
-    "praxis_workflow_preview",
+    "flagridge_workflow_preview",
     { repo, command: JSON.stringify(command) },
     { role, version: VERSION },
   )) as Envelope;
   expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
   const fingerprint = previewed.data.fingerprint as string;
   const applied = (await callTool(
-    "praxis_workflow_apply",
+    "flagridge_workflow_apply",
     { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: fingerprint },
     { role, version: VERSION },
   )) as Envelope;
@@ -49,7 +49,7 @@ function persisted(repo: string): Persisted {
 
 describe("handoff context across roles through MCP workflow tools", () => {
   it("BA risks, questions, blockers and notes reach Quality in the persisted state", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-hof-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-hof-"));
     await step(repo, "ba", { action: "open", projectId: "hof", title: "Handoff", request: "Carry context" });
     await step(repo, "ba", {
       action: "add-requirement",
@@ -96,7 +96,7 @@ describe("handoff context across roles through MCP workflow tools", () => {
   });
 
   it("an explicitly resolved item is dropped from later hops and recorded", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-hof-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-hof-"));
     await step(repo, "ba", { action: "open", projectId: "hof", title: "Handoff", request: "Carry context" });
     await step(repo, "ba", {
       action: "add-requirement",

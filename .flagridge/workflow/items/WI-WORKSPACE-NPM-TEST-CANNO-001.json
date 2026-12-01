@@ -1,11 +1,11 @@
 {
-  "contract": "praxis.workflow.state",
+  "contract": "flagridge.workflow.state",
   "version": "1.0.0",
   "workflowId": "WF-WI-WORKSPACE-NPM-TEST-CANNO-001",
-  "projectId": "praxis-runtime",
+  "projectId": "flagridge-runtime",
   "workItem": {
     "id": "WI-WORKSPACE-NPM-TEST-CANNO-001",
-    "projectId": "praxis-runtime",
+    "projectId": "flagridge-runtime",
     "title": "Workspace npm test cannot load root vitest.setup.ts",
     "source": "repository",
     "status": "in_progress",
@@ -14,26 +14,26 @@
   "requirements": [
     {
       "id": "REQ-TST-001",
-      "statement": "Running 'npm test' at the repository root of praxis-core and praxis-runtime must execute every workspace's tests with the shared vitest.setup.ts applied.",
+      "statement": "Running 'npm test' at the repository root of flagridge-core and flagridge-runtime must execute every workspace's tests with the shared vitest.setup.ts applied.",
       "revision": 1,
       "status": "proposed",
       "acceptanceCriteria": [
         {
           "id": "REQ-TST-001-AC-01",
           "requirementId": "REQ-TST-001",
-          "statement": "npm test in praxis-core reports no 'Cannot find module .../vitest.setup.ts' error in any workspace.",
+          "statement": "npm test in flagridge-core reports no 'Cannot find module .../vitest.setup.ts' error in any workspace.",
           "revision": 1
         },
         {
           "id": "REQ-TST-001-AC-02",
           "requirementId": "REQ-TST-001",
-          "statement": "npm test in praxis-runtime reports no such error in any workspace.",
+          "statement": "npm test in flagridge-runtime reports no such error in any workspace.",
           "revision": 1
         },
         {
           "id": "REQ-TST-001-AC-03",
           "requirementId": "REQ-TST-001",
-          "statement": "Tests that relied on the setup (PRAXIS_SECURITY_MODE default for tests) still see it.",
+          "statement": "Tests that relied on the setup (FLAGRIDGE_SECURITY_MODE default for tests) still see it.",
           "revision": 1
         },
         {
@@ -44,8 +44,8 @@
         }
       ],
       "serviceIds": [
-        "praxis-core-tests",
-        "praxis-runtime-tests"
+        "flagridge-core-tests",
+        "flagridge-runtime-tests"
       ],
       "assumptionIds": []
     }
@@ -53,7 +53,7 @@
   "services": [],
   "handoffs": [
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-WORKSPACE-NPM-TEST-CANNO-001",
       "workItemId": "WI-WORKSPACE-NPM-TEST-CANNO-001",
@@ -61,8 +61,8 @@
       "sourceRole": "ba",
       "targetRole": "architect",
       "serviceIds": [
-        "praxis-core-tests",
-        "praxis-runtime-tests"
+        "flagridge-core-tests",
+        "flagridge-runtime-tests"
       ],
       "requirementIds": [
         "REQ-TST-001"
@@ -91,7 +91,7 @@
       "fingerprint": "sha256:bf7b988f60ada0b41e57c660dc39df3cfc69a19a1ba1971bcc94c2a87d358bf4"
     },
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-WORKSPACE-NPM-TEST-CANNO-001",
       "workItemId": "WI-WORKSPACE-NPM-TEST-CANNO-001",
@@ -99,8 +99,8 @@
       "sourceRole": "architect",
       "targetRole": "developer",
       "serviceIds": [
-        "praxis-core-tests",
-        "praxis-runtime-tests"
+        "flagridge-core-tests",
+        "flagridge-runtime-tests"
       ],
       "requirementIds": [
         "REQ-TST-001"
@@ -155,7 +155,7 @@
     {
       "revision": 1,
       "stage": "draft",
-      "note": "In praxis-core (since 2049bf6) and praxis-runtime (since 393634b) the root vitest.config.ts declares setupFiles ['./vitest.setup.ts']. Vitest resolves it against the workspace cwd, so every 'npm test' workspace run fails with 'Cannot find module packages/<ws>/vitest.setup.ts' before any test executes. .project quality.test is 'npm test', so Quality cannot obtain a passing test signal. Reproduced 2026-10-20."
+      "note": "In flagridge-core (since 2049bf6) and flagridge-runtime (since 393634b) the root vitest.config.ts declares setupFiles ['./vitest.setup.ts']. Vitest resolves it against the workspace cwd, so every 'npm test' workspace run fails with 'Cannot find module packages/<ws>/vitest.setup.ts' before any test executes. .project quality.test is 'npm test', so Quality cannot obtain a passing test signal. Reproduced 2026-10-20."
     },
     {
       "revision": 2,

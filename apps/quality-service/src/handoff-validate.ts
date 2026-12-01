@@ -1,11 +1,11 @@
 /**
- * Validate Developer → Quality handoff using @praxis/contracts.
+ * Validate Developer → Quality handoff using @flagridge/contracts.
  */
 import {
   DeveloperToQualityHandoffSchema,
   verificationIsReady,
   type DeveloperToQualityHandoff,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import type { DevQualityHandoff } from "./review-engine.js";
 
 export class HandoffValidationError extends Error {

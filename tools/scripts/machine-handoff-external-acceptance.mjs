@@ -67,7 +67,7 @@ function write(path, content) {
   writeFileSync(path, typeof content === "string" ? content : JSON.stringify(content, null, 2), "utf8");
 }
 
-if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
+if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
   console.log("building plugin artifacts…");
   buildAllPluginArtifacts(mirror);
 }
@@ -77,7 +77,7 @@ for (const id of PLUGIN_IDS) {
   if (!existsSync(join(mirror, "plugins", id))) fail(`missing staged plugin ${id}`);
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-handoff-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-handoff-pack-"));
 const tgzPaths = [];
 for (const id of PLUGIN_IDS) {
   const dest = join(packBase, id);
@@ -90,15 +90,15 @@ for (const id of PLUGIN_IDS) {
   console.log(`packed ${id}: ${tgz}`);
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-handoff-ext-"));
-write(join(consumer, "package.json"), { name: "praxis-handoff-ext", private: true });
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-handoff-ext-"));
+write(join(consumer, "package.json"), { name: "flagridge-handoff-ext", private: true });
 const install = run(`npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`, consumer);
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const baRoot = join(consumer, "node_modules/@praxis/ba");
-const archRoot = join(consumer, "node_modules/@praxis/architect");
-const devRoot = join(consumer, "node_modules/@praxis/developer");
-const baCli = join(baRoot, "bin/praxis-ba.cjs");
+const baRoot = join(consumer, "node_modules/@flagridge/ba");
+const archRoot = join(consumer, "node_modules/@flagridge/architect");
+const devRoot = join(consumer, "node_modules/@flagridge/developer");
+const baCli = join(baRoot, "bin/flagridge-ba.cjs");
 const emitDev = join(archRoot, "tools/emit-developer-handoff.mjs");
 const acceptDev = join(devRoot, "tools/accept-work-package.mjs");
 

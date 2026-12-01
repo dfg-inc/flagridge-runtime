@@ -7,11 +7,11 @@ import {
   createMockFetch,
   createMockJiraState,
   type JiraConfig,
-} from "@praxis/jira";
+} from "@flagridge/jira";
 import { callTool as rawCallTool, toolsForRole, TOOLS } from "./tools.js";
-import type { UserApprovalChannel } from "@praxis/contracts";
-import { parseRoleArgv, PraxisMcpRoleError } from "./server.js";
-import { PRAXIS_MCP_SDK } from "./protocol.js";
+import type { UserApprovalChannel } from "@flagridge/contracts";
+import { parseRoleArgv, FlagridgeMcpRoleError } from "./server.js";
+import { FLAGRIDGE_MCP_SDK } from "./protocol.js";
 
 // These tests exercise the tools behind the approval: the user's answer is a scripted dialog that approves.
 const approver: UserApprovalChannel = { kind: "client-elicitation", ask: async () => ({ answer: "approve" }) };
@@ -25,14 +25,14 @@ function restoreEnv(previous: {
   email?: string;
   project?: string;
 }) {
-  if (previous.token) process.env.PRAXIS_JIRA_TOKEN = previous.token;
-  else delete process.env.PRAXIS_JIRA_TOKEN;
-  if (previous.base) process.env.PRAXIS_JIRA_BASE_URL = previous.base;
-  else delete process.env.PRAXIS_JIRA_BASE_URL;
-  if (previous.email) process.env.PRAXIS_JIRA_EMAIL = previous.email;
-  else delete process.env.PRAXIS_JIRA_EMAIL;
-  if (previous.project) process.env.PRAXIS_JIRA_PROJECT_KEY = previous.project;
-  else delete process.env.PRAXIS_JIRA_PROJECT_KEY;
+  if (previous.token) process.env.FLAGRIDGE_JIRA_TOKEN = previous.token;
+  else delete process.env.FLAGRIDGE_JIRA_TOKEN;
+  if (previous.base) process.env.FLAGRIDGE_JIRA_BASE_URL = previous.base;
+  else delete process.env.FLAGRIDGE_JIRA_BASE_URL;
+  if (previous.email) process.env.FLAGRIDGE_JIRA_EMAIL = previous.email;
+  else delete process.env.FLAGRIDGE_JIRA_EMAIL;
+  if (previous.project) process.env.FLAGRIDGE_JIRA_PROJECT_KEY = previous.project;
+  else delete process.env.FLAGRIDGE_JIRA_PROJECT_KEY;
 }
 
 function cfg(): JiraConfig {
@@ -76,7 +76,7 @@ function seedWp(repo: string, id = "WP-20260914-002") {
 }
 
 function seedProposal(repo: string, epicKey: string) {
-  const dir = join(repo, ".praxis-jira", "proposals");
+  const dir = join(repo, ".flagridge-jira", "proposals");
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, `${epicKey}.json`),
@@ -111,14 +111,14 @@ function seedProposal(repo: string, epicKey: string) {
 describe("role tool catalogs", () => {
   it("exposes typed tools and isolates roles", () => {
     const names = TOOLS.map((t) => t.name);
-    expect(names).toContain("praxis_doctor");
-    expect(names).toContain("praxis_architect_preview");
-    expect(names).toContain("praxis_architect_apply");
-    expect(toolsForRole("architect").map((t) => t.name)).not.toContain("praxis_developer_complete");
-    expect(toolsForRole("ba").map((t) => t.name)).toContain("praxis_ba_apply");
-    expect(toolsForRole("ba").map((t) => t.name)).not.toContain("praxis_architect_apply");
-    expect(toolsForRole("developer").map((t) => t.name)).toContain("praxis_developer_claim");
-    expect(toolsForRole("quality").map((t) => t.name)).toContain("praxis_quality_review");
+    expect(names).toContain("flagridge_doctor");
+    expect(names).toContain("flagridge_architect_preview");
+    expect(names).toContain("flagridge_architect_apply");
+    expect(toolsForRole("architect").map((t) => t.name)).not.toContain("flagridge_developer_complete");
+    expect(toolsForRole("ba").map((t) => t.name)).toContain("flagridge_ba_apply");
+    expect(toolsForRole("ba").map((t) => t.name)).not.toContain("flagridge_architect_apply");
+    expect(toolsForRole("developer").map((t) => t.name)).toContain("flagridge_developer_claim");
+    expect(toolsForRole("quality").map((t) => t.name)).toContain("flagridge_quality_review");
     expect(toolsForRole("runtime").map((t) => t.name)).toEqual(TOOLS.map((t) => t.name));
     for (const t of TOOLS) {
       expect(t.inputSchema.type).toBe("object");
@@ -132,16 +132,16 @@ describe("role tool catalogs", () => {
     expect(parseRoleArgv(["--role", "developer"])).toBe("developer");
     expect(parseRoleArgv(["--role", "quality"])).toBe("quality");
     expect(parseRoleArgv(["--role", "runtime"])).toBe("runtime");
-    expect(() => parseRoleArgv([])).toThrow(PraxisMcpRoleError);
-    expect(() => parseRoleArgv(["--role", "nope"])).toThrow(/PRAXIS_MCP_ROLE_INVALID/);
+    expect(() => parseRoleArgv([])).toThrow(FlagridgeMcpRoleError);
+    expect(() => parseRoleArgv(["--role", "nope"])).toThrow(/FLAGRIDGE_MCP_ROLE_INVALID/);
   });
 });
 
 describe("stdio protocol surface", () => {
   it("uses official SDK serveStdio dual-era, not a custom parser", () => {
-    expect(PRAXIS_MCP_SDK.stdioApi).toBe("serveStdio");
-    expect(PRAXIS_MCP_SDK.modernRevision).toBe("2026-07-28");
-    expect(PRAXIS_MCP_SDK.legacyMode).toBe("serve");
+    expect(FLAGRIDGE_MCP_SDK.stdioApi).toBe("serveStdio");
+    expect(FLAGRIDGE_MCP_SDK.modernRevision).toBe("2026-07-28");
+    expect(FLAGRIDGE_MCP_SDK.legacyMode).toBe("serve");
     const src = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
     expect(src).toMatch(/serveStdio\(/);
     expect(src).not.toMatch(/encodeMcpFrame/);
@@ -167,21 +167,21 @@ describe("stdio protocol surface", () => {
 
 describe("doctor and capability codes", () => {
   it("does not expose secrets and reports missing repo/jira", async () => {
-    const missing = join(tmpdir(), "praxis-missing-repo-xyz");
+    const missing = join(tmpdir(), "flagridge-missing-repo-xyz");
     const env = {
-      token: process.env.PRAXIS_JIRA_TOKEN,
-      base: process.env.PRAXIS_JIRA_BASE_URL,
-      email: process.env.PRAXIS_JIRA_EMAIL,
-      project: process.env.PRAXIS_JIRA_PROJECT_KEY,
+      token: process.env.FLAGRIDGE_JIRA_TOKEN,
+      base: process.env.FLAGRIDGE_JIRA_BASE_URL,
+      email: process.env.FLAGRIDGE_JIRA_EMAIL,
+      project: process.env.FLAGRIDGE_JIRA_PROJECT_KEY,
     };
-    delete process.env.PRAXIS_JIRA_TOKEN;
-    delete process.env.PRAXIS_JIRA_BASE_URL;
-    delete process.env.PRAXIS_JIRA_EMAIL;
-    delete process.env.PRAXIS_JIRA_PROJECT_KEY;
+    delete process.env.FLAGRIDGE_JIRA_TOKEN;
+    delete process.env.FLAGRIDGE_JIRA_BASE_URL;
+    delete process.env.FLAGRIDGE_JIRA_EMAIL;
+    delete process.env.FLAGRIDGE_JIRA_PROJECT_KEY;
     try {
-      const result = await callTool("praxis_doctor", { repo: missing }, { role: "runtime", version: VERSION });
+      const result = await callTool("flagridge_doctor", { repo: missing }, { role: "runtime", version: VERSION });
       expect(result.ok).toBe(true);
-      expect(result.contract).toBe("praxis.mcp.result");
+      expect(result.contract).toBe("flagridge.mcp.result");
       const text = JSON.stringify(result);
       expect(text).not.toMatch(/secret-jira-token-value/);
       expect(text).not.toMatch(/Authorization/);
@@ -195,9 +195,9 @@ describe("doctor and capability codes", () => {
           missing: string[];
         };
         codes: { repository?: string; jira?: string };
-        capabilities: { praxisRuntime?: string };
+        capabilities: { flagridgeRuntime?: string };
       };
-      expect(data.capabilities.praxisRuntime).toBe("ok");
+      expect(data.capabilities.flagridgeRuntime).toBe("ok");
       expect(data.jira.baseUrlConfigured).toBe(false);
       expect(data.jira.emailConfigured).toBe(false);
       expect(data.jira.projectKeyConfigured).toBe(false);
@@ -212,29 +212,29 @@ describe("doctor and capability codes", () => {
       expect(data.codes.jira).toBe("JIRA_CONFIG_UNAVAILABLE");
       expect(data).not.toHaveProperty("connected");
     } finally {
-      if (env.token) process.env.PRAXIS_JIRA_TOKEN = env.token;
-      if (env.base) process.env.PRAXIS_JIRA_BASE_URL = env.base;
-      if (env.email) process.env.PRAXIS_JIRA_EMAIL = env.email;
-      if (env.project) process.env.PRAXIS_JIRA_PROJECT_KEY = env.project;
+      if (env.token) process.env.FLAGRIDGE_JIRA_TOKEN = env.token;
+      if (env.base) process.env.FLAGRIDGE_JIRA_BASE_URL = env.base;
+      if (env.email) process.env.FLAGRIDGE_JIRA_EMAIL = env.email;
+      if (env.project) process.env.FLAGRIDGE_JIRA_PROJECT_KEY = env.project;
     }
   });
 
   it("reports configured flags from env without Jira network or token leak", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-doctor-cfg-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-doctor-cfg-"));
     const previous = {
-      token: process.env.PRAXIS_JIRA_TOKEN,
-      base: process.env.PRAXIS_JIRA_BASE_URL,
-      email: process.env.PRAXIS_JIRA_EMAIL,
-      project: process.env.PRAXIS_JIRA_PROJECT_KEY,
+      token: process.env.FLAGRIDGE_JIRA_TOKEN,
+      base: process.env.FLAGRIDGE_JIRA_BASE_URL,
+      email: process.env.FLAGRIDGE_JIRA_EMAIL,
+      project: process.env.FLAGRIDGE_JIRA_PROJECT_KEY,
     };
-    process.env.PRAXIS_SKIP_DOTENV = "1";
-    process.env.PRAXIS_JIRA_BASE_URL = "https://example.invalid";
-    process.env.PRAXIS_JIRA_EMAIL = "test@example.com";
-    process.env.PRAXIS_JIRA_PROJECT_KEY = "PRX";
-    process.env.PRAXIS_JIRA_TOKEN = "SECRET_FIXTURE_VALUE";
+    process.env.FLAGRIDGE_SKIP_DOTENV = "1";
+    process.env.FLAGRIDGE_JIRA_BASE_URL = "https://example.invalid";
+    process.env.FLAGRIDGE_JIRA_EMAIL = "test@example.com";
+    process.env.FLAGRIDGE_JIRA_PROJECT_KEY = "PRX";
+    process.env.FLAGRIDGE_JIRA_TOKEN = "SECRET_FIXTURE_VALUE";
     try {
       const started = Date.now();
-      const result = await callTool("praxis_doctor", { repo }, { role: "runtime", version: VERSION });
+      const result = await callTool("flagridge_doctor", { repo }, { role: "runtime", version: VERSION });
       expect(Date.now() - started).toBeLessThan(2500);
       expect(result.ok).toBe(true);
       const jira = (result.data as { jira: Record<string, unknown> }).jira;
@@ -250,16 +250,16 @@ describe("doctor and capability codes", () => {
   });
 
   it("rejects a Git SSH remote in github_api_url without printing tokens", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-doctor-ghapi-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-doctor-ghapi-"));
     const previous = {
-      api: process.env.PRAXIS_GITHUB_API_URL,
-      token: process.env.PRAXIS_GITHUB_TOKEN,
+      api: process.env.FLAGRIDGE_GITHUB_API_URL,
+      token: process.env.FLAGRIDGE_GITHUB_TOKEN,
     };
-    process.env.PRAXIS_SKIP_DOTENV = "1";
-    process.env.PRAXIS_GITHUB_API_URL = "git@github.com:hisagedru/praxis-acceptance-test.git";
-    process.env.PRAXIS_GITHUB_TOKEN = "SECRET_GITHUB_TOKEN_FIXTURE";
+    process.env.FLAGRIDGE_SKIP_DOTENV = "1";
+    process.env.FLAGRIDGE_GITHUB_API_URL = "git@github.com:hisagedru/flagridge-acceptance-test.git";
+    process.env.FLAGRIDGE_GITHUB_TOKEN = "SECRET_GITHUB_TOKEN_FIXTURE";
     try {
-      const result = await callTool("praxis_doctor", { repo }, { role: "runtime", version: VERSION });
+      const result = await callTool("flagridge_doctor", { repo }, { role: "runtime", version: VERSION });
       expect(result.ok).toBe(true);
       const data = result.data as { github: Record<string, unknown>; codes: { github?: string } };
       expect(data.github.apiUrlValid).toBe(false);
@@ -269,30 +269,30 @@ describe("doctor and capability codes", () => {
       expect(dump).not.toMatch(/SECRET_GITHUB_TOKEN_FIXTURE/);
       expect(dump).not.toMatch(/github_pat_/);
     } finally {
-      if (previous.api) process.env.PRAXIS_GITHUB_API_URL = previous.api;
-      else delete process.env.PRAXIS_GITHUB_API_URL;
-      if (previous.token) process.env.PRAXIS_GITHUB_TOKEN = previous.token;
-      else delete process.env.PRAXIS_GITHUB_TOKEN;
+      if (previous.api) process.env.FLAGRIDGE_GITHUB_API_URL = previous.api;
+      else delete process.env.FLAGRIDGE_GITHUB_API_URL;
+      if (previous.token) process.env.FLAGRIDGE_GITHUB_TOKEN = previous.token;
+      else delete process.env.FLAGRIDGE_GITHUB_TOKEN;
     }
   });
 
   it("identifies missing token without a Jira network request", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-partial-jira-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-partial-jira-"));
     const previous = {
-      token: process.env.PRAXIS_JIRA_TOKEN,
-      base: process.env.PRAXIS_JIRA_BASE_URL,
-      email: process.env.PRAXIS_JIRA_EMAIL,
-      project: process.env.PRAXIS_JIRA_PROJECT_KEY,
+      token: process.env.FLAGRIDGE_JIRA_TOKEN,
+      base: process.env.FLAGRIDGE_JIRA_BASE_URL,
+      email: process.env.FLAGRIDGE_JIRA_EMAIL,
+      project: process.env.FLAGRIDGE_JIRA_PROJECT_KEY,
     };
-    process.env.PRAXIS_SKIP_DOTENV = "1";
-    process.env.PRAXIS_JIRA_BASE_URL = "https://example.invalid";
-    process.env.PRAXIS_JIRA_EMAIL = "test@example.com";
-    process.env.PRAXIS_JIRA_PROJECT_KEY = "PRX";
-    delete process.env.PRAXIS_JIRA_TOKEN;
+    process.env.FLAGRIDGE_SKIP_DOTENV = "1";
+    process.env.FLAGRIDGE_JIRA_BASE_URL = "https://example.invalid";
+    process.env.FLAGRIDGE_JIRA_EMAIL = "test@example.com";
+    process.env.FLAGRIDGE_JIRA_PROJECT_KEY = "PRX";
+    delete process.env.FLAGRIDGE_JIRA_TOKEN;
     try {
       const started = Date.now();
       const result = await callTool(
-        "praxis_jira_status",
+        "flagridge_jira_status",
         { epic: "PRX-1", repo },
         { role: "runtime", version: VERSION },
       );
@@ -311,11 +311,11 @@ describe("Architect MCP fixture", () => {
   it("preview fingerprint + apply gates + canonical WP", async () => {
     const { provider, state } = mockProvider();
     const epic = await provider.createIssue({ summary: "E", issueType: "Epic" });
-    const repo = mkdtempSync(join(tmpdir(), "praxis-mcp-arch-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-mcp-arch-"));
     seedProposal(repo, epic.key);
     const extra = { provider };
     const baPreview = await callTool(
-      "praxis_ba_preview",
+      "flagridge_ba_preview",
       { epic: epic.key, repo },
       { role: "ba", version: VERSION, extra },
     );
@@ -323,21 +323,21 @@ describe("Architect MCP fixture", () => {
     const baFp = (baPreview.data as { previewFingerprint: string }).previewFingerprint;
     expect(baFp).toMatch(/^sha256:/);
     const baNoConfirm = await callTool(
-      "praxis_ba_apply",
+      "flagridge_ba_apply",
       { epic: epic.key, repo, previewFingerprint: baFp },
       { role: "ba", version: VERSION, extra },
     );
     expect(baNoConfirm.ok).toBe(false);
     expect(baNoConfirm.code).toBe("CONFIRMATION_REQUIRED");
     const baApply = await callTool(
-      "praxis_ba_apply",
+      "flagridge_ba_apply",
       { epic: epic.key, repo, confirmation: "YES", previewFingerprint: baFp },
       { role: "ba", version: VERSION, extra },
     );
     expect(baApply.ok).toBe(true);
     seedWp(repo);
     const preview = await callTool(
-      "praxis_architect_preview",
+      "flagridge_architect_preview",
       { epic: epic.key, repo },
       { role: "architect", version: VERSION, extra },
     );
@@ -355,7 +355,7 @@ describe("Architect MCP fixture", () => {
     expect(JSON.stringify(preview)).not.toMatch(/flowchart LR\s*A-->B/);
     expect(JSON.stringify(preview)).not.toMatch(/wp:PRX-/);
     const blocked = await callTool(
-      "praxis_architect_apply",
+      "flagridge_architect_apply",
       { epic: epic.key, repo, previewFingerprint: data.previewFingerprint },
       { role: "architect", version: VERSION, extra },
     );
@@ -363,7 +363,7 @@ describe("Architect MCP fixture", () => {
     expect(blocked.code).toBe("CONFIRMATION_REQUIRED");
     const createdBeforeStale = state.createIssueCount;
     const stale = await callTool(
-      "praxis_architect_apply",
+      "flagridge_architect_apply",
       {
         epic: epic.key,
         repo,
@@ -376,7 +376,7 @@ describe("Architect MCP fixture", () => {
     expect(stale.code).toBe("APPROVAL_FINGERPRINT_MISMATCH");
     expect(state.createIssueCount).toBe(createdBeforeStale);
     const first = await callTool(
-      "praxis_architect_apply",
+      "flagridge_architect_apply",
       {
         epic: epic.key,
         repo,
@@ -391,13 +391,13 @@ describe("Architect MCP fixture", () => {
     expect(wps[0]!.id).toBe("WP-20260914-002");
     const created = state.createIssueCount;
     const preview2 = await callTool(
-      "praxis_architect_preview",
+      "flagridge_architect_preview",
       { epic: epic.key, repo },
       { role: "architect", version: VERSION, extra },
     );
     const fp2 = (preview2.data as { previewFingerprint: string }).previewFingerprint;
     const second = await callTool(
-      "praxis_architect_apply",
+      "flagridge_architect_apply",
       { epic: epic.key, repo, confirmation: "YES", previewFingerprint: fp2 },
       { role: "architect", version: VERSION, extra },
     );
@@ -413,17 +413,17 @@ describe("Developer MCP fixture", () => {
   it("resolves local WP, claim gate, no auto quality", async () => {
     const { provider } = mockProvider();
     const epic = await provider.createIssue({ summary: "E", issueType: "Epic" });
-    const repo = mkdtempSync(join(tmpdir(), "praxis-mcp-dev-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-mcp-dev-"));
     seedProposal(repo, epic.key);
     const extra = { provider };
     const baPreview = await callTool(
-      "praxis_ba_preview",
+      "flagridge_ba_preview",
       { epic: epic.key, repo },
       { role: "ba", version: VERSION, extra },
     );
     const devBaFp = (baPreview.data as { previewFingerprint: string }).previewFingerprint;
     await callTool(
-      "praxis_ba_apply",
+      "flagridge_ba_apply",
       {
         epic: epic.key,
         repo,
@@ -434,13 +434,13 @@ describe("Developer MCP fixture", () => {
     );
     seedWp(repo);
     const archPreview = await callTool(
-      "praxis_architect_preview",
+      "flagridge_architect_preview",
       { epic: epic.key, repo },
       { role: "architect", version: VERSION, extra },
     );
     const devArchFp = (archPreview.data as { previewFingerprint: string }).previewFingerprint;
     const applied = await callTool(
-      "praxis_architect_apply",
+      "flagridge_architect_apply",
       {
         epic: epic.key,
         repo,
@@ -451,12 +451,12 @@ describe("Developer MCP fixture", () => {
     );
     const wp = (applied.data as { workPackages: Array<{ id: string; jiraIssueKey: string }> }).workPackages[0]!;
     const statusLocal = await callTool(
-      "praxis_developer_status",
+      "flagridge_developer_status",
       { workPackage: "WP-20260914-002", repo },
       { role: "developer", version: VERSION, extra },
     );
     const statusRemote = await callTool(
-      "praxis_developer_status",
+      "flagridge_developer_status",
       { workPackage: wp.jiraIssueKey, repo },
       { role: "developer", version: VERSION, extra },
     );
@@ -464,37 +464,37 @@ describe("Developer MCP fixture", () => {
     expect((statusLocal.data as { local: string }).local).toBe("WP-20260914-002");
     expect((statusRemote.data as { local?: string }).local).toBe("WP-20260914-002");
     const denied = await callTool(
-      "praxis_developer_claim",
+      "flagridge_developer_claim",
       { workPackage: "WP-20260914-002", repo },
       { role: "developer", version: VERSION, extra },
     );
     expect(denied.code).toBe("CONFIRMATION_REQUIRED");
     const claimed = await callTool(
-      "praxis_developer_claim",
+      "flagridge_developer_claim",
       { workPackage: "WP-20260914-002", repo, confirmation: "YES" },
       { role: "developer", version: VERSION, extra },
     );
     expect(claimed.ok).toBe(true);
     const again = await callTool(
-      "praxis_developer_claim",
+      "flagridge_developer_claim",
       { workPackage: "WP-20260914-002", repo, confirmation: "YES" },
       { role: "developer", version: VERSION, extra },
     );
     expect(again.ok).toBe(true);
     expect(JSON.stringify(claimed)).not.toMatch(/secret-jira-token-value/);
     const completeDenied = await callTool(
-      "praxis_developer_complete",
+      "flagridge_developer_complete",
       { workPackage: "WP-20260914-002", repo },
       { role: "developer", version: VERSION, extra },
     );
     expect(completeDenied.code).toBe("CONFIRMATION_REQUIRED");
-    writeFileSync(join(repo, "_praxis_verify.mjs"), "console.log('Tests 5 passed'); process.exit(0);\n");
+    writeFileSync(join(repo, "_flagridge_verify.mjs"), "console.log('Tests 5 passed'); process.exit(0);\n");
     writeFileSync(
       join(repo, ".project"),
-      "stack: [node]\nquality:\n  test: node _praxis_verify.mjs\n",
+      "stack: [node]\nquality:\n  test: node _flagridge_verify.mjs\n",
     );
     const complete = await callTool(
-      "praxis_developer_complete",
+      "flagridge_developer_complete",
       { workPackage: "WP-20260914-002", repo, confirmation: "YES" },
       { role: "developer", version: VERSION, extra },
     );
@@ -502,7 +502,7 @@ describe("Developer MCP fixture", () => {
     expect((complete.data as { readyForQuality?: boolean }).readyForQuality).toBe(true);
     expect((complete.data as { qualityStarted?: boolean }).qualityStarted).toBe(false);
     expect((complete.data as { jiraStatusCategory?: string }).jiraStatusCategory).not.toBe("done");
-    expect(JSON.stringify(complete)).not.toMatch(/praxis_quality/);
+    expect(JSON.stringify(complete)).not.toMatch(/flagridge_quality/);
   });
 });
 
@@ -518,31 +518,31 @@ describe("Quality MCP fixture", () => {
     });
     const { provider } = mockProvider(state);
     const extra = { provider };
-    const repo = mkdtempSync(join(tmpdir(), "praxis-mcp-qa-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-mcp-qa-"));
     const deniedApply = await callTool(
-      "praxis_quality_apply",
+      "flagridge_quality_apply",
       { workPackage: "WP-20260914-002", repo },
       { role: "quality", version: VERSION, extra },
     );
     expect(deniedApply.ok).toBe(false);
     expect(deniedApply.code).toBe("CONFIRMATION_REQUIRED");
     const deniedFp = await callTool(
-      "praxis_quality_apply",
+      "flagridge_quality_apply",
       { workPackage: "WP-20260914-002", repo, confirmation: "YES" },
       { role: "quality", version: VERSION, extra },
     );
     expect(deniedFp.ok).toBe(false);
     expect(deniedFp.code).toBe("CONFIRMATION_REQUIRED"); // no preview fingerprint: refused before anyone is asked
-    const meta = await callTool("praxis_jira_discover", { repo }, { role: "quality", version: VERSION, extra });
+    const meta = await callTool("flagridge_jira_discover", { repo }, { role: "quality", version: VERSION, extra });
     expect((meta.data as { bugTypeId: string }).bugTypeId).toBe("10012");
     expect(toolsForRole("quality").map((t) => t.name)).toEqual(
       expect.arrayContaining([
-        "praxis_quality_review",
-        "praxis_quality_apply_preview",
-        "praxis_quality_apply",
-        "praxis_quality_apply_status",
-        "praxis_quality_review_show",
-        "praxis_quality_status",
+        "flagridge_quality_review",
+        "flagridge_quality_apply_preview",
+        "flagridge_quality_apply",
+        "flagridge_quality_apply_status",
+        "flagridge_quality_review_show",
+        "flagridge_quality_status",
       ]),
     );
     expect(JSON.stringify(deniedApply)).not.toMatch(/secret-jira-token-value/);

@@ -64,7 +64,7 @@ function write(path, content) {
   writeFileSync(path, content, "utf8");
 }
 
-const work = mkdtempSync(join(tmpdir(), "praxis-handoff-chain-"));
+const work = mkdtempSync(join(tmpdir(), "flagridge-handoff-chain-"));
 cpSync(join(smokeDir, "canon"), join(work, "canon"), { recursive: true });
 cpSync(productSrc, join(work, "product"), { recursive: true });
 
@@ -73,7 +73,7 @@ const product = join(work, "product");
 const designRoot = join(work, "design");
 const designDir = join(designRoot, wpId);
 
-const baBin = join(root, "plugins/ba/canon-graph/bin/praxis-ba.mjs");
+const baBin = join(root, "plugins/ba/canon-graph/bin/flagridge-ba.mjs");
 const emitDev = join(root, "plugins/architect/tools/emit-developer-handoff.mjs");
 const acceptDev = join(root, "plugins/developer/tools/accept-work-package.mjs");
 

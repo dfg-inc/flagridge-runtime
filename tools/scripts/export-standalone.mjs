@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Deterministic standalone source export for praxis-ba / praxis-developer.
- * Canonical source remains the monorepo. Shared @praxis packages are vendored
+ * Deterministic standalone source export for flagridge-ba / flagridge-developer.
+ * Canonical source remains the monorepo. Shared @flagridge packages are vendored
  * as release tgzs (not source forks) so install works without workspaces.
  *
  *   node tools/scripts/export-standalone.mjs ba <outdir>
@@ -36,19 +36,19 @@ const SKIP_SEGMENTS = new Set([
 ]);
 
 const SHARED_PACKAGES = [
-  { npmName: "@praxis/contracts", dir: "packages/contracts", files: ["dist"] },
+  { npmName: "@flagridge/contracts", dir: "packages/contracts", files: ["dist"] },
   {
-    npmName: "@praxis/project-config",
+    npmName: "@flagridge/project-config",
     dir: "packages/project-config",
     files: ["dist"],
   },
   {
-    npmName: "@praxis/knowledge",
+    npmName: "@flagridge/knowledge",
     dir: "packages/knowledge",
     files: ["dist", "bin"],
   },
   {
-    npmName: "@praxis/plugin-sdk",
+    npmName: "@flagridge/plugin-sdk",
     dir: "packages/plugin-sdk",
     files: ["dist", "bin"],
   },
@@ -74,7 +74,7 @@ function run(cmd, cwd = root) {
 }
 
 export function sourceCommit(repoRoot = root) {
-  const fromEnv = process.env.PRAXIS_SOURCE_COMMIT?.trim();
+  const fromEnv = process.env.FLAGRIDGE_SOURCE_COMMIT?.trim();
   if (fromEnv) return fromEnv;
   const r = spawnSync("git", ["rev-parse", "HEAD"], {
     cwd: repoRoot,
@@ -84,7 +84,7 @@ export function sourceCommit(repoRoot = root) {
   return (r.stdout ?? "").trim();
 }
 
-export function praxisVersion(repoRoot = root) {
+export function flagridgeVersion(repoRoot = root) {
   return readJson(join(repoRoot, "package.json")).version;
 }
 
@@ -103,7 +103,7 @@ function copyTree(src, dest) {
   });
 }
 
-function pinPraxisDeps(pkg, version) {
+function pinFlagridgeDeps(pkg, version) {
   for (const section of [
     "dependencies",
     "devDependencies",
@@ -112,7 +112,7 @@ function pinPraxisDeps(pkg, version) {
   ]) {
     if (!pkg[section]) continue;
     for (const name of Object.keys(pkg[section])) {
-      if (name.startsWith("@praxis/")) pkg[section][name] = version;
+      if (name.startsWith("@flagridge/")) pkg[section][name] = version;
     }
   }
   delete pkg.private;
@@ -126,13 +126,13 @@ function tgzBasename(npmName, version) {
 function packSharedPackages(version, vendorDir) {
   mkdirSync(vendorDir, { recursive: true });
   const listed = [];
-  const stageBase = mkdtempSync(join(tmpdir(), "praxis-shared-pack-"));
+  const stageBase = mkdtempSync(join(tmpdir(), "flagridge-shared-pack-"));
   try {
     for (const spec of SHARED_PACKAGES) {
       const src = join(root, spec.dir);
       const stage = join(stageBase, spec.npmName.replace(/[/@]/g, "-"));
       mkdirSync(stage, { recursive: true });
-      const pkg = pinPraxisDeps(structuredClone(readJson(join(src, "package.json"))), version);
+      const pkg = pinFlagridgeDeps(structuredClone(readJson(join(src, "package.json"))), version);
       pkg.files = spec.files;
       writeJson(join(stage, "package.json"), pkg);
       for (const f of ["README.md", "LICENSE"]) {
@@ -169,12 +169,12 @@ function fileDep(tgzName) {
 
 function vendorDeps(version, extra = []) {
   const deps = {
-    "@praxis/plugin-sdk": fileDep(tgzBasename("@praxis/plugin-sdk", version)),
-    "@praxis/knowledge": fileDep(tgzBasename("@praxis/knowledge", version)),
-    "@praxis/project-config": fileDep(tgzBasename("@praxis/project-config", version)),
+    "@flagridge/plugin-sdk": fileDep(tgzBasename("@flagridge/plugin-sdk", version)),
+    "@flagridge/knowledge": fileDep(tgzBasename("@flagridge/knowledge", version)),
+    "@flagridge/project-config": fileDep(tgzBasename("@flagridge/project-config", version)),
   };
   if (extra.includes("contracts")) {
-    deps["@praxis/contracts"] = fileDep(tgzBasename("@praxis/contracts", version));
+    deps["@flagridge/contracts"] = fileDep(tgzBasename("@flagridge/contracts", version));
   }
   return deps;
 }
@@ -228,7 +228,7 @@ export function scanStandaloneLeaks(tree, monorepoRoot = root) {
     const pkg = readJson(pf);
     for (const section of ["dependencies", "devDependencies"]) {
       for (const [name, range] of Object.entries(pkg[section] ?? {})) {
-        if (name.startsWith("@praxis/") && range === "*") {
+        if (name.startsWith("@flagridge/") && range === "*") {
           leaks.push({ file: rel, needle: `${name}@*` });
         }
       }
@@ -242,10 +242,10 @@ function writeStandaloneReadme(dest, component, version) {
     join(dest, "STANDALONE.md"),
     `# Standalone ${component} (${version})
 
-This tree is generated from the Praxis monorepo by \`npm run export:standalone\`.
+This tree is generated from the Flagridge monorepo by \`npm run export:standalone\`.
 Do not treat it as a second source of truth — change the monorepo and re-export.
 
-Shared \`@praxis/*\` packages are vendored as version-pinned tgz files under \`vendor/\`
+Shared \`@flagridge/*\` packages are vendored as version-pinned tgz files under \`vendor/\`
 (not workspace \`*\` links). Public npm packages (vitest, zod, …) install from the registry.
 
 `,
@@ -259,7 +259,7 @@ function finalizeManifest(dest, component, version, vendor, extra = {}) {
     component,
     version,
     sourceCommit: sourceCommit(),
-    generatedFrom: "praxis-monorepo",
+    generatedFrom: "flagridge-monorepo",
     sharedDependencies: Object.fromEntries(
       vendor.map((v) => [v.npmName, v.version]),
     ),
@@ -267,7 +267,7 @@ function finalizeManifest(dest, component, version, vendor, extra = {}) {
     files: { count: files.length },
     ...extra,
   };
-  writeJson(join(dest, "praxis-standalone-manifest.json"), manifest);
+  writeJson(join(dest, "flagridge-standalone-manifest.json"), manifest);
   return manifest;
 }
 
@@ -278,11 +278,11 @@ function rewriteBaPackage(dest, version) {
   pkg.workspaces = ["canon-graph"];
   pkg.scripts = {
     build: "npm run build --workspaces --if-present",
-    test: "npm run test -w @praxis/ba-canon-graph",
-    typecheck: "npm run typecheck -w @praxis/ba-canon-graph",
+    test: "npm run test -w @flagridge/ba-canon-graph",
+    typecheck: "npm run typecheck -w @flagridge/ba-canon-graph",
     "session-bootstrap": "node ./tools/session-bootstrap.mjs",
   };
-  pkg.bin = { "praxis-ba": "./canon-graph/bin/praxis-ba.mjs" };
+  pkg.bin = { "flagridge-ba": "./canon-graph/bin/flagridge-ba.mjs" };
   pkg.dependencies = vendorDeps(version);
   pkg.devDependencies = {
     vitest: "^3.2.4",
@@ -303,7 +303,7 @@ function rewriteBaPackage(dest, version) {
     "LICENSE",
     "README.md",
     "STANDALONE.md",
-    "praxis-standalone-manifest.json",
+    "flagridge-standalone-manifest.json",
   ];
   writeJson(join(dest, "package.json"), pkg);
   const cg = readJson(join(dest, "canon-graph/package.json"));
@@ -333,7 +333,7 @@ function rewriteDeveloperPackage(dest, version) {
     "LICENSE",
     "README.md",
     "STANDALONE.md",
-    "praxis-standalone-manifest.json",
+    "flagridge-standalone-manifest.json",
   ];
   writeJson(join(dest, "package.json"), pkg);
 }
@@ -346,7 +346,7 @@ export function exportStandalone(component, outDir) {
   if (component !== "ba" && component !== "developer") {
     throw new Error(`unknown component ${component}`);
   }
-  const version = praxisVersion();
+  const version = flagridgeVersion();
   const dest = resolve(outDir);
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
@@ -376,9 +376,9 @@ export function exportStandalone(component, outDir) {
     join(dest, "PUBLICATION.md"),
     `# Remote publication (dry-run first)
 
-Canonical name: praxis-${component}
-Version: ${version} (unified with Praxis release)
-Source of truth: Praxis monorepo \`npm run export:standalone -- ${component} <dir>\`
+Canonical name: flagridge-${component}
+Version: ${version} (unified with Flagridge release)
+Source of truth: Flagridge monorepo \`npm run export:standalone -- ${component} <dir>\`
 
 Do not create GitLab/GitHub repositories from this file automatically.
 
@@ -390,7 +390,7 @@ npm run publish:standalone-remote -- --component ${component} --dry-run
 
 Required before a real push (operator-owned):
 
-1. Create empty remote \`praxis-${component}\` (explicit human permission).
+1. Create empty remote \`flagridge-${component}\` (explicit human permission).
 2. Re-export this tree.
 3. \`git remote add origin <url>\` && \`git push -u origin HEAD:main\`
 4. Tag \`v${version}\` to match the monorepo release.
@@ -430,7 +430,7 @@ jobs:
   const manifest = finalizeManifest(dest, component, version, vendor, {
     requiredAssets:
       component === "ba"
-        ? ["tools/session-bootstrap.mjs", "canon-graph/bin/praxis-ba.mjs", "skills"]
+        ? ["tools/session-bootstrap.mjs", "canon-graph/bin/flagridge-ba.mjs", "skills"]
         : ["tools/session-bootstrap.mjs", "tools/developer-governance.mjs", "skills"],
   });
 

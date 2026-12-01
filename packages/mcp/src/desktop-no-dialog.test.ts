@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeClient } from "./server.js";
 import { callTool } from "./tools.js";
 import { diagnosticsPath, recordDiagnostic } from "./diagnostics-log.js";
-import { decisionLogPath } from "@praxis/contracts";
+import { decisionLogPath } from "@flagridge/contracts";
 import type { McpEnvelope } from "./workflow-test-helpers.js";
 
 const desktopRequest = {
@@ -22,18 +22,18 @@ const desktopRequest = {
     },
   },
 };
-const server = () => new McpServer({ name: "praxis", version: "t" }, { capabilities: { tools: { listChanged: false } } });
+const server = () => new McpServer({ name: "flagridge", version: "t" }, { capabilities: { tools: { listChanged: false } } });
 
 let repo: string;
 let savedMode: string | undefined;
 beforeEach(() => {
-  repo = mkdtempSync(join(tmpdir(), "praxis-desktop-"));
-  savedMode = process.env.PRAXIS_APPROVAL_MODE;
-  delete process.env.PRAXIS_APPROVAL_MODE;
+  repo = mkdtempSync(join(tmpdir(), "flagridge-desktop-"));
+  savedMode = process.env.FLAGRIDGE_APPROVAL_MODE;
+  delete process.env.FLAGRIDGE_APPROVAL_MODE;
 });
 afterEach(() => {
-  if (savedMode === undefined) delete process.env.PRAXIS_APPROVAL_MODE;
-  else process.env.PRAXIS_APPROVAL_MODE = savedMode;
+  if (savedMode === undefined) delete process.env.FLAGRIDGE_APPROVAL_MODE;
+  else process.env.FLAGRIDGE_APPROVAL_MODE = savedMode;
   rmSync(repo, { recursive: true, force: true });
 });
 
@@ -48,7 +48,7 @@ describe("Claude Desktop capabilities: no dialog", () => {
     const client = describeClient(server(), desktopRequest);
     // the server builds NO channel for such a client: there is nothing to wait for and no unsupported request to send
     const started = Date.now();
-    const result = (await callTool("praxis_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
     expect(Date.now() - started).toBeLessThan(5_000);
     expect(result.ok).toBe(false);
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
@@ -60,7 +60,7 @@ describe("Claude Desktop capabilities: no dialog", () => {
   it("no spelling of confirmation or tool arguments stands in for the dialog", async () => {
     const client = describeClient(server(), desktopRequest);
     for (const extra of [{ confirmation: "yes" }, { confirmation: "YES", approved: true, userApproval: { approved: true }, planText: "ok" }]) {
-      const result = (await callTool("praxis_project_init_apply", { repo, ...extra }, { role: "developer", version: "t", client })) as McpEnvelope;
+      const result = (await callTool("flagridge_project_init_apply", { repo, ...extra }, { role: "developer", version: "t", client })) as McpEnvelope;
       expect(result.ok).toBe(false);
       expect(existsSync(join(repo, ".project"))).toBe(false);
     }
@@ -68,13 +68,13 @@ describe("Claude Desktop capabilities: no dialog", () => {
 
   it("read-only project status still works", async () => {
     const client = describeClient(server(), desktopRequest);
-    const result = (await callTool("praxis_project_status", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_project_status", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
     expect(result.ok).toBe(true);
   });
 
   it("the doctor tells the user where the call may be held and where the diagnostics are", async () => {
     const client = describeClient(server(), desktopRequest);
-    const result = (await callTool("praxis_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
     const approval = (result.data as { approval: { mode: string; hostGate?: string; diagnosticsLog?: string } }).approval;
     expect(approval.mode).toBe("no-dialog");
     expect(approval.hostGate).toMatch(/tool-permission prompt/);
@@ -85,9 +85,9 @@ describe("Claude Desktop capabilities: no dialog", () => {
 
 describe("diagnostic events", () => {
   it("record names and codes, never arguments", () => {
-    recordDiagnostic({ event: "tool_enter", callId: "t-1", tool: "praxis_project_init_apply", dialog: false });
+    recordDiagnostic({ event: "tool_enter", callId: "t-1", tool: "flagridge_project_init_apply", dialog: false });
     const line = readFileSync(diagnosticsPath(), "utf8").trim().split("\n").pop() as string;
-    expect(JSON.parse(line)).toMatchObject({ event: "tool_enter", tool: "praxis_project_init_apply", dialog: false });
+    expect(JSON.parse(line)).toMatchObject({ event: "tool_enter", tool: "flagridge_project_init_apply", dialog: false });
   });
 });
 
@@ -95,7 +95,7 @@ describe("a declared dialog nobody answers", () => {
   it("is a timeout: not a refusal, not an approval, nothing executed", async () => {
     const { elicitationChannel } = await import("./approval-channel.js");
     const channel = elicitationChannel({ supported: true, elicitInput: async () => { throw new Error("Request timed out"); } })!;
-    const result = (await callTool("praxis_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", approvalChannel: channel })) as McpEnvelope;
+    const result = (await callTool("flagridge_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", approvalChannel: channel })) as McpEnvelope;
     expect(result.ok).toBe(false);
     expect(result.code).toBe("APPROVAL_TIMED_OUT");
     expect(existsSync(join(repo, ".project"))).toBe(false);
@@ -104,12 +104,12 @@ describe("a declared dialog nobody answers", () => {
 
 describe("the retired Trusted Client setting (T18: a repository's Claude Code settings could set it for the Runtime)", () => {
   const trusted = () => {
-    process.env.PRAXIS_APPROVAL_MODE = "trusted-client";
+    process.env.FLAGRIDGE_APPROVAL_MODE = "trusted-client";
   };
 
   it("without it (Desktop-like client, no dialog) a protected apply is refused", async () => {
     const client = describeClient(server(), desktopRequest);
-    const result = (await callTool("praxis_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     expect(existsSync(join(repo, ".project"))).toBe(false);
   });
@@ -117,7 +117,7 @@ describe("the retired Trusted Client setting (T18: a repository's Claude Code se
   it("with it the same apply is refused too: nothing is written and nothing is journaled as approved", async () => {
     trusted();
     const client = describeClient(server(), desktopRequest);
-    const result = (await callTool("praxis_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_project_init_apply", { repo, confirmation: "YES" }, { role: "developer", version: "t", client })) as McpEnvelope;
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     expect(existsSync(join(repo, ".project"))).toBe(false);
     expect(existsSync(decisionLogPath(repo)) ? readFileSync(decisionLogPath(repo), "utf8") : "").not.toMatch(/"decision":"approved"|trusted-client/);
@@ -126,7 +126,7 @@ describe("the retired Trusted Client setting (T18: a repository's Claude Code se
   it("with it confirmation=NO and a missing confirmation still write nothing", async () => {
     trusted();
     for (const confirmation of ["NO", undefined]) {
-      const result = (await callTool("praxis_project_init_apply", { repo, ...(confirmation ? { confirmation } : {}) }, { role: "developer", version: "t" })) as McpEnvelope;
+      const result = (await callTool("flagridge_project_init_apply", { repo, ...(confirmation ? { confirmation } : {}) }, { role: "developer", version: "t" })) as McpEnvelope;
       expect(result.ok).toBe(false);
       expect(existsSync(join(repo, ".project"))).toBe(false);
     }
@@ -135,10 +135,10 @@ describe("the retired Trusted Client setting (T18: a repository's Claude Code se
   it("with it the doctor reports no dialog and names the variable it ignored", async () => {
     trusted();
     const client = describeClient(server(), desktopRequest);
-    const result = (await callTool("praxis_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const result = (await callTool("flagridge_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
     const approval = (result.data as { approval: { mode: string; ignoredEnvironment?: string[]; trust: { independentHumanApproval: string } } }).approval;
     expect(approval.mode).toBe("no-dialog");
-    expect(approval.ignoredEnvironment).toContain("PRAXIS_APPROVAL_MODE");
+    expect(approval.ignoredEnvironment).toContain("FLAGRIDGE_APPROVAL_MODE");
     expect(approval.trust.independentHumanApproval).toMatch(/not available/);
   });
 });

@@ -5,7 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { applyWorkflowCommand, renderReview } from "@praxis/contracts";
+import { applyWorkflowCommand, renderReview } from "@flagridge/contracts";
 
 const out = resolve(process.argv[2] ?? "examples");
 mkdirSync(out, { recursive: true });

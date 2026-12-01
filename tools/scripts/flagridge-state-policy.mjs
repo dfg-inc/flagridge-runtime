@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Selective version control for `.praxis/`.
+ * Selective version control for `.flagridge/`.
  *
- *   node tools/scripts/praxis-state-policy.mjs adopt --repo=<dir>   write/refresh the .gitignore block
- *   node tools/scripts/praxis-state-policy.mjs scan  --repo=<dir>   fail if anything committable holds a
+ *   node tools/scripts/flagridge-state-policy.mjs adopt --repo=<dir>   write/refresh the .gitignore block
+ *   node tools/scripts/flagridge-state-policy.mjs scan  --repo=<dir>   fail if anything committable holds a
  *                                                                    secret or an absolute home path
  *
- * Tracked   .praxis/workflow/items/*.json   authoritative state of each work item
- *           .praxis/quality/**              checks.json, adapter.mjs, proposals/ (not logs)
+ * Tracked   .flagridge/workflow/items/*.json   authoritative state of each work item
+ *           .flagridge/quality/**              checks.json, adapter.mjs, proposals/ (not logs)
  * Ignored   index.json (per-operator selection, rebuildable), state.json (legacy / tombstone),
  *           locks, temp and stale files, approvals, ledgers, keys, local-only state, logs.
  *
@@ -17,25 +17,25 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const BLOCK_BEGIN = "# >>> praxis workflow state policy >>>";
-export const BLOCK_END = "# <<< praxis workflow state policy <<<";
+export const BLOCK_BEGIN = "# >>> flagridge workflow state policy >>>";
+export const BLOCK_END = "# <<< flagridge workflow state policy <<<";
 
 export const GITIGNORE_BLOCK = `${BLOCK_BEGIN}
-# Track: .praxis/workflow/items/*.json and .praxis/quality/{checks.json,adapter.mjs,proposals/}.
+# Track: .flagridge/workflow/items/*.json and .flagridge/quality/{checks.json,adapter.mjs,proposals/}.
 # Everything below is private, transient, per-operator or machine-specific.
-.praxis/workflow/index.json
-.praxis/workflow/state.json
-.praxis/workflow/.lock/
-.praxis/workflow/.lock.stale-*
-.praxis/workflow/**/*.tmp
-.praxis/workflow/last-verification.json
-.praxis/approvals/
-.praxis/local/
-.praxis/**/*.ledger
-.praxis/**/*.pem
-.praxis/**/*.key
-.praxis/**/*.log
-.praxis/quality/**/*.tmp
+.flagridge/workflow/index.json
+.flagridge/workflow/state.json
+.flagridge/workflow/.lock/
+.flagridge/workflow/.lock.stale-*
+.flagridge/workflow/**/*.tmp
+.flagridge/workflow/last-verification.json
+.flagridge/approvals/
+.flagridge/local/
+.flagridge/**/*.ledger
+.flagridge/**/*.pem
+.flagridge/**/*.key
+.flagridge/**/*.log
+.flagridge/quality/**/*.tmp
 ${BLOCK_END}
 `;
 
@@ -64,7 +64,7 @@ const RULES = [
   { kind: "private-key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { kind: "bearer-credential", re: /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/i },
   { kind: "jwt", re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/ },
-  { kind: "praxis-approval-token", re: /"signature"\s*:\s*"[A-Za-z0-9+/=]{40,}"/ },
+  { kind: "flagridge-approval-token", re: /"signature"\s*:\s*"[A-Za-z0-9+/=]{40,}"/ },
 ];
 
 function committable(repo) {
@@ -77,8 +77,8 @@ function committable(repo) {
       else if (statSync(full).isFile() && accept(full)) out.push(full);
     }
   };
-  walk(join(repo, ".praxis", "workflow", "items"), (f) => f.endsWith(".json"));
-  walk(join(repo, ".praxis", "quality"), (f) => !/\.(log|tmp|pem|key|ledger)$/.test(f));
+  walk(join(repo, ".flagridge", "workflow", "items"), (f) => f.endsWith(".json"));
+  walk(join(repo, ".flagridge", "quality"), (f) => !/\.(log|tmp|pem|key|ledger)$/.test(f));
   return out;
 }
 
@@ -112,10 +112,10 @@ function main() {
   if (command === "scan") {
     const result = scan(repo);
     for (const hit of result.hits) console.error(`FAIL ${hit.kind.padEnd(22)} ${hit.path}:${hit.line}`);
-    console.log(`praxis-state scan: ${result.files} committable file(s), ${result.hits.length} finding(s)`);
+    console.log(`flagridge-state scan: ${result.files} committable file(s), ${result.hits.length} finding(s)`);
     process.exit(result.ok ? 0 : 1);
   }
-  console.error("usage: praxis-state-policy.mjs adopt|scan [--repo=<dir>]");
+  console.error("usage: flagridge-state-policy.mjs adopt|scan [--repo=<dir>]");
   process.exit(2);
 }
 

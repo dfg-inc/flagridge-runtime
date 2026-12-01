@@ -1,6 +1,6 @@
-Praxis MCP is the Claude Desktop / Cowork protocol adapter over the same operations used by `@praxis/cli`.
+Flagridge MCP is the Claude Desktop / Cowork protocol adapter over the same operations used by `@flagridge/cli`.
 
-It is bundled into **Praxis Runtime** (`claude-extensions/praxis-runtime.mcpb` as `server/praxis-mcp.cjs`). Role plugins no longer ship a duplicate MCP. It is not part of `make release-local` tgz distribution.
+It is bundled into **Flagridge Runtime** (`claude-extensions/flagridge-runtime.mcpb` as `server/flagridge-mcp.cjs`). Role plugins no longer ship a duplicate MCP. It is not part of `make release-local` tgz distribution.
 
 ## Runtime
 
@@ -14,7 +14,7 @@ It is bundled into **Praxis Runtime** (`claude-extensions/praxis-runtime.mcpb` a
 MCPB launches:
 
 ```
-node ${__dirname}/server/praxis-mcp.cjs --role runtime
+node ${__dirname}/server/flagridge-mcp.cjs --role runtime
 ```
 
-Jira settings are injected as `PRAXIS_JIRA_*` from `user_config`. Invalid `--role` exits immediately with `PRAXIS_MCP_ROLE_INVALID`.
+Jira settings are injected as `FLAGRIDGE_JIRA_*` from `user_config`. Invalid `--role` exits immediately with `FLAGRIDGE_MCP_ROLE_INVALID`.

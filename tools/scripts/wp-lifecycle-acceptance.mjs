@@ -26,10 +26,10 @@ const {
   readNormalizedWorkPackage,
   resolveLocalWorkPackage,
   selectArchitectWorkPackages,
-} = await import("@praxis/jira/workflow");
+} = await import("@flagridge/jira/workflow");
 
 const id = "WP-20260901-001";
-const repo = mkdtempSync(join(tmpdir(), "praxis-accept-wp-life-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-wp-life-"));
 const wpDir = join(repo, "wp", id);
 mkdirSync(wpDir, { recursive: true });
 const raw = `---

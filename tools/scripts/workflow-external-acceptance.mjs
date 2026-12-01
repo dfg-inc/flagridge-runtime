@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * External workflow acceptance.
- * Drives praxis_workflow_* through the MCP tool entry, then resumes in a
+ * Drives flagridge_workflow_* through the MCP tool entry, then resumes in a
  * second process. Does not write to Jira.
  */
 import "./isolated-state-home.mjs";
@@ -23,7 +23,7 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-const repo = mkdtempSync(join(tmpdir(), "praxis-workflow-accept-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-workflow-accept-"));
 const report = {
   repo,
   version,
@@ -101,7 +101,7 @@ try {
   {
     // Agent-authored records need no approval; human acts are refused without the owner's grant, not merely unapproved.
     const decision = { action: "record-decision", id: "D-PROBE", statement: "probe", confirmed: true };
-    const probe = await callTool("praxis_workflow_preview", { repo, command: JSON.stringify(decision) }, { role: "runtime", version });
+    const probe = await callTool("flagridge_workflow_preview", { repo, command: JSON.stringify(decision) }, { role: "runtime", version });
     record("agent-cannot-confirm-a-decision", probe.ok === false && /cannot confirm it/.test(probe.errors?.join(" ") ?? ""), String(probe.errors?.[0]).slice(0, 80));
   }
 
@@ -351,9 +351,9 @@ try {
     // An agent cannot approve a service: preview shows what the owner would be asked, and apply is refused.
     const candidate = { action: "set-service", service: service("api", "api", [], "approved") };
     const fingerprint = await preview(candidate);
-    const shown = await callTool("praxis_workflow_preview", { repo, command: JSON.stringify(candidate) }, { role: "runtime", version });
+    const shown = await callTool("flagridge_workflow_preview", { repo, command: JSON.stringify(candidate) }, { role: "runtime", version });
     // no client dialog for this call: the agent's own confirmation=YES must not approve the service
-    const refused = await callTool("praxis_workflow_apply", { repo, command: JSON.stringify(candidate), previewFingerprint: fingerprint, confirmation: "YES" }, { role: "runtime", version });
+    const refused = await callTool("flagridge_workflow_apply", { repo, command: JSON.stringify(candidate), previewFingerprint: fingerprint, confirmation: "YES" }, { role: "runtime", version });
     record(
       "agent-cannot-approve-a-service",
       shown.ok === true && refused.ok === false && refused.code === "APPROVAL_CLIENT_UI_REQUIRED" && state().services.find((item) => item.id === "api")?.status !== "approved",
@@ -384,7 +384,7 @@ try {
   record("trace-chain", trace.every(Boolean), trace.join(" || "));
 
   const caps = await callTool(
-    "praxis_capabilities",
+    "flagridge_capabilities",
     { repo, role: "architect", request: "security authorization architecture for the import" },
     { role: "runtime", version },
   );
@@ -396,7 +396,7 @@ try {
       caps.data.guidance.some((item) => item.id === "cap.architect.security"),
     `executed=${caps.data?.executed?.length}`,
   );
-  const status = await callTool("praxis_workflow_status", { repo }, { role: "runtime", version });
+  const status = await callTool("flagridge_workflow_status", { repo }, { role: "runtime", version });
   record(
     "status-attaches-guidance-without-execution",
     status.ok && Array.isArray(status.data?.executed) && status.data.executed.length === 0,
@@ -427,7 +427,7 @@ try {
 
   const installedManifest = join(
     process.env.HOME ?? "",
-    "Library/Application Support/Claude/Claude Extensions/local.mcpb.dfuture-co.praxis-runtime/manifest.json",
+    "Library/Application Support/Claude/Claude Extensions/local.mcpb.dfuture-co.flagridge-runtime/manifest.json",
   );
   let installedVersion = "not-installed";
   try {
@@ -446,10 +446,10 @@ try {
     detail: "No Jira write was performed. Read-only status is recorded separately and is not evidence of apply.",
   });
 
-  if (process.env.PRAXIS_JIRA_BASE_URL && process.env.PRAXIS_JIRA_TOKEN) {
+  if (process.env.FLAGRIDGE_JIRA_BASE_URL && process.env.FLAGRIDGE_JIRA_TOKEN) {
     const jira = await callTool(
-      "praxis_ba_status",
-      { repo: join(homedir(), "praxis-acceptance", "praxis-test"), epic: "PRX-5" },
+      "flagridge_ba_status",
+      { repo: join(homedir(), "flagridge-acceptance", "flagridge-test"), epic: "PRX-5" },
       { role: "ba", version },
     );
     const data = jira.data && typeof jira.data === "object" ? jira.data : {};
@@ -465,13 +465,13 @@ try {
     report.notExecuted.push({
       name: "jira-prx-5-readonly",
       result: "NOT EXECUTED",
-      detail: "PRAXIS_JIRA_BASE_URL or PRAXIS_JIRA_TOKEN is not set in this process.",
+      detail: "FLAGRIDGE_JIRA_BASE_URL or FLAGRIDGE_JIRA_TOKEN is not set in this process.",
     });
   }
 
   const packed = await packClaudeExtension(version);
-  const mcpbPath = packed?.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb");
-  const unpack = mkdtempSync(join(tmpdir(), "praxis-mcp-workflow-"));
+  const mcpbPath = packed?.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb");
+  const unpack = mkdtempSync(join(tmpdir(), "flagridge-mcp-workflow-"));
   try {
     const extracted = extractMcpbRuntime(mcpbPath, unpack);
     const session = await connectOfficialMcp({
@@ -487,25 +487,25 @@ try {
       const listed = await session.client.listTools();
       const names = (listed.tools ?? []).map((tool) => tool.name);
       const remote = await session.client.callTool({
-        name: "praxis_workflow_status",
+        name: "flagridge_workflow_status",
         arguments: { repo },
       });
       const envelope = parseDoctorEnvelope(remote);
       record(
         "packaged-mcpb-workflow-status",
-        names.includes("praxis_workflow_status") &&
-          names.includes("praxis_capabilities") &&
+        names.includes("flagridge_workflow_status") &&
+          names.includes("flagridge_capabilities") &&
           envelope?.ok === true &&
           envelope.data?.workflowId === workflowId,
-        `tools=${names.filter((name) => name.startsWith("praxis_workflow") || name === "praxis_capabilities").join(",")}`,
+        `tools=${names.filter((name) => name.startsWith("flagridge_workflow") || name === "flagridge_capabilities").join(",")}`,
       );
       // Read-only inspection over the real MCP protocol, against the packaged runtime.
       const inspect = parseDoctorEnvelope(
-        await session.client.callTool({ name: "praxis_workflow_inspect", arguments: { repo, view: "all" } }),
+        await session.client.callTool({ name: "flagridge_workflow_inspect", arguments: { repo, view: "all" } }),
       );
       record(
         "packaged-mcpb-inspects-stored-workflow",
-        names.includes("praxis_workflow_inspect") &&
+        names.includes("flagridge_workflow_inspect") &&
           inspect?.ok === true &&
           inspect.data?.readOnly === true &&
           inspect.data?.requirements?.some((item) => item.id === "REQ-BUI-061" && item.statement && item.acceptanceCriteria?.length > 0) &&
@@ -515,14 +515,14 @@ try {
         `requirements=${inspect?.data?.requirements?.length} handoffs=${inspect?.data?.handoffs?.items?.length}`,
       );
       const started = parseDoctorEnvelope(
-        await session.client.callTool({ name: "praxis_session_start", arguments: { repo, role: "quality" } }),
+        await session.client.callTool({ name: "flagridge_session_start", arguments: { repo, role: "quality" } }),
       );
       record(
         "packaged-mcpb-session-start",
         started?.ok === true && started.data?.stage === "quality" && started.data?.workflow?.present === true,
         `stage=${started?.data?.stage}`,
       );
-      const doctor = parseDoctorEnvelope(await session.client.callTool({ name: "praxis_doctor", arguments: { repo } }));
+      const doctor = parseDoctorEnvelope(await session.client.callTool({ name: "flagridge_doctor", arguments: { repo } }));
       record(
         "packaged-mcpb-build-fingerprint",
         doctor?.data?.build?.origin === "bundle" &&

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build Claude UI hosted plugin ZIPs (skills-only; shared MCP lives in Praxis Runtime .mcpb).
+ * Build Claude UI hosted plugin ZIPs (skills-only; shared MCP lives in Flagridge Runtime .mcpb).
  *
  *   node tools/scripts/pack-claude-plugins.mjs --version 0.1.0-alpha.31
  *
@@ -139,17 +139,17 @@ function collectZipEntries(dest) {
 function pluginReadme(plugin, version) {
   return `# ${plugin.title}
 
-Claude UI / Cowork plugin for Praxis ${version}.
+Claude UI / Cowork plugin for Flagridge ${version}.
 
 ${plugin.title} requires:
-- the Praxis Runtime Desktop Extension (\`claude-extensions/praxis-runtime.mcpb\`) installed and enabled
-- Jira fields completed in Praxis Runtime settings (token is sensitive; never paste it into chat)
+- the Flagridge Runtime Desktop Extension (\`claude-extensions/flagridge-runtime.mcpb\`) installed and enabled
+- Jira fields completed in Flagridge Runtime settings (token is sensitive; never paste it into chat)
 - a supported Claude workspace / Cowork execution surface with project access
 - access to the product repository
 
-Do not paste Jira tokens into chat. Do not run \`praxis\`, \`make\`, \`launchctl\`, or edit config files for normal use.
+Do not paste Jira tokens into chat. Do not run \`flagridge\`, \`make\`, \`launchctl\`, or edit config files for normal use.
 
-Primary workflow: invoke a role Skill and speak naturally. Tools come from the shared Praxis Runtime MCP, not a per-plugin server.
+Primary workflow: invoke a role Skill and speak naturally. Tools come from the shared Flagridge Runtime MCP, not a per-plugin server.
 
 Claude Chat may show Skills, but local edit/test flow needs workspace/runtime capabilities. If the repository or local runtime is unavailable the tools return \`REPOSITORY_UNAVAILABLE\` or \`LOCAL_RUNTIME_UNAVAILABLE\` instead of pretending work ran.
 `;

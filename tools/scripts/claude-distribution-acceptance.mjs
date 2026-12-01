@@ -41,8 +41,8 @@ if (!existsSync(join(repoDir, "README.md"))) {
 if (!existsSync(join(repoDir, "manifest.json"))) {
   fail("missing claude-plugins/manifest.json");
 }
-if (existsSync(join(repoDir, "praxis-all.zip"))) {
-  fail("praxis-all.zip must not be shipped");
+if (existsSync(join(repoDir, "flagridge-all.zip"))) {
+  fail("flagridge-all.zip must not be shipped");
 }
 
 const repoManifest = JSON.parse(readFileSync(join(repoDir, "manifest.json"), "utf8"));
@@ -79,7 +79,7 @@ if (!existsSync(join(extRepo, EXTENSION_FILE))) {
   fail(`committed artifact missing: claude-extensions/${EXTENSION_FILE}`);
 }
 if (!existsSync(join(extRepo, "README.md"))) fail("missing claude-extensions/README.md");
-const tmp = mkdtempSync(join(tmpdir(), "praxis-mcpb-dist-"));
+const tmp = mkdtempSync(join(tmpdir(), "flagridge-mcpb-dist-"));
 try {
   const distFp = mcpbPayloadFingerprint(join(extDist, EXTENSION_FILE), join(tmp, "dist"));
   const repoFp = mcpbPayloadFingerprint(join(extRepo, EXTENSION_FILE), join(tmp, "repo"));
@@ -109,7 +109,7 @@ const report = {
     "deterministic archive structure",
     "valid Claude plugin manifest",
     "repository artifacts match dist hashes",
-    "Praxis Runtime MCPB committed",
+    "Flagridge Runtime MCPB committed",
     "no secrets",
     "no absolute paths",
   ],

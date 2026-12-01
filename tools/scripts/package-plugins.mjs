@@ -3,10 +3,10 @@
  * Stage self-contained plugin release artifacts under dist/release-mirror/plugins/.
  *
  * Distribution model:
- * - BA / Architect / Developer: Claude Code plugin dirs + tools; @praxis/*
+ * - BA / Architect / Developer: Claude Code plugin dirs + tools; @flagridge/*
  *   runtime (plugin-sdk chain, BA canon-graph CLI) is esbuild-bundled so the
- *   artifact runs without the Praxis monorepo or public @praxis registry.
- * - Jira: compiled dist/ + skills + manifests (no @praxis runtime deps).
+ *   artifact runs without the Flagridge monorepo or public @flagridge registry.
+ * - Jira: compiled dist/ + skills + manifests (no @flagridge runtime deps).
  */
 import {
   cpSync,
@@ -35,7 +35,7 @@ export const REQUIRED_PATHS = {
     "package.json",
     "LICENSE",
     "README.md",
-    "bin/praxis-ba.cjs",
+    "bin/flagridge-ba.cjs",
     "tools/session-bootstrap.cjs",
     "tools/emit-architect-handoff.mjs",
     "tools/one-pager.mjs",
@@ -182,7 +182,7 @@ export function bundleNodeEntry({
   let cleanup = null;
 
   if (rewriteTopLevelAwait) {
-    const wrap = join(dirname(entry), ".praxis-bundle-entry.mjs");
+    const wrap = join(dirname(entry), ".flagridge-bundle-entry.mjs");
     writeFileSync(
       wrap,
       `#!/usr/bin/env node
@@ -271,7 +271,7 @@ function stripWorkspaceDeps(pkg) {
   ]) {
     if (!next[section]) continue;
     for (const name of Object.keys(next[section])) {
-      if (name.startsWith("@praxis/")) delete next[section][name];
+      if (name.startsWith("@flagridge/")) delete next[section][name];
     }
     if (Object.keys(next[section]).length === 0) delete next[section];
   }
@@ -308,7 +308,7 @@ export function stagePlugin(id, outPluginsDir) {
       "LICENSE",
       "README.md",
     ];
-    pkg.bin = { "praxis-ba": "./bin/praxis-ba.cjs" };
+    pkg.bin = { "flagridge-ba": "./bin/flagridge-ba.cjs" };
     pkg.scripts = {
       "session-bootstrap": "node ./tools/session-bootstrap.cjs",
     };
@@ -338,8 +338,8 @@ export function stagePlugin(id, outPluginsDir) {
     rewriteBootstrapDocs(dest);
     ensureDir(join(dest, "bin"));
     bundleNodeEntry({
-      entry: join(src, "canon-graph/bin/praxis-ba.mjs"),
-      outfile: join(dest, "bin/praxis-ba.cjs"),
+      entry: join(src, "canon-graph/bin/flagridge-ba.mjs"),
+      outfile: join(dest, "bin/flagridge-ba.cjs"),
       format: "cjs",
       rewriteTopLevelAwait: true,
     });

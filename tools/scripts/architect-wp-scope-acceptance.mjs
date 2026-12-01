@@ -21,8 +21,8 @@ const built = spawnSync("npm run build --workspaces --if-present", {
 });
 if ((built.status ?? 1) !== 0) fail(`build failed\n${built.stderr || built.stdout}`);
 
-const { architectPreviewOp, architectApplyOp, PraxisOpError } = await import("@praxis/cli/operations");
-const { resolveRemoteWpKey } = await import("@praxis/jira/workflow");
+const { architectPreviewOp, architectApplyOp, FlagridgeOpError } = await import("@flagridge/cli/operations");
+const { resolveRemoteWpKey } = await import("@flagridge/jira/workflow");
 const {
   createCanonicalMock,
   seedCanonicalJira,
@@ -38,7 +38,7 @@ function sha(p) {
 
 const { fetchImpl, state } = createCanonicalMock();
 const seeded = await seedCanonicalJira(fetchImpl);
-const repo = mkdtempSync(join(tmpdir(), "praxis-accept-wp-scope-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-wp-scope-"));
 writeCanonicalRepo(repo);
 
 const beforeHashes = {
@@ -106,7 +106,7 @@ try {
   });
   fail("omitted workPackageId with multiple ready WPs should be WORK_PACKAGE_SCOPE_AMBIGUOUS");
 } catch (e) {
-  if (!(e instanceof PraxisOpError) || e.code !== "WORK_PACKAGE_SCOPE_AMBIGUOUS") {
+  if (!(e instanceof FlagridgeOpError) || e.code !== "WORK_PACKAGE_SCOPE_AMBIGUOUS") {
     fail(`expected WORK_PACKAGE_SCOPE_AMBIGUOUS, got ${e instanceof Error ? e.message : e}`);
   }
 }

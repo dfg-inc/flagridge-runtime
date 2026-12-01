@@ -4,7 +4,7 @@ import { containedPath } from "./path-guard.js";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative as relativePath, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ApprovalError, effectiveServices, gitEnv, type EvidenceSource, obtainUserApproval, rollupStoryVerdict, runApprovedMutation, subjectDigest, type UserApproval } from "@praxis/contracts";
+import { ApprovalError, effectiveServices, gitEnv, type EvidenceSource, obtainUserApproval, rollupStoryVerdict, runApprovedMutation, subjectDigest, type UserApproval } from "@flagridge/contracts";
 import { tmpdir } from "node:os";
 import { runIsolated, scrubbedEnv } from "./project-code-runner.js";
 import { inspectionPlan, runProjectChecks, type BrowserEvidence, type Finding, type Scenario } from "./generic-verification.js";
@@ -56,7 +56,7 @@ function safeFile(root: string, relative: string): string {
 
 /** The project adapter runs in its own process with a scrubbed environment (see project-code-runner.ts); only JSON crosses. */
 function adapterFile(workflowRepo: string): string | undefined {
-  const file = join(workflowRepo, ".praxis", "quality", "adapter.mjs");
+  const file = join(workflowRepo, ".flagridge", "quality", "adapter.mjs");
   return existsSync(file) ? file : undefined;
 }
 
@@ -111,7 +111,7 @@ function readHostProposal(workflowRepo: string, serviceId: string): Proposal | u
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(serviceId) || serviceId.includes("..")) throw new Error("UNSAFE_PATH");
   let file: string;
   try {
-    file = containedPath(workflowRepo, join(".praxis", "quality", "proposals", `${serviceId}.json`));
+    file = containedPath(workflowRepo, join(".flagridge", "quality", "proposals", `${serviceId}.json`));
   } catch {
     return undefined; // a link that leaves the repository is not a proposal
   }
@@ -153,7 +153,7 @@ export async function buildStoryVerification(
     evidenceLevel = "module";
     limitations = [
       "A project adapter executed local modules. This is not deployed end-to-end coverage.",
-      "The adapter is project-supplied. Praxis Runtime does not contain a product-specific fix.",
+      "The adapter is project-supplied. Flagridge Runtime does not contain a product-specific fix.",
     ];
     plan = scenarios.map((scenario) => ({
       scenarioId: scenario.scenarioId,
@@ -166,7 +166,7 @@ export async function buildStoryVerification(
     if (!executed && !stories.length) {
       throw new Error(
         "EVIDENCE_MISSING: this work item has requirements but no Story and no executable checks. Add " +
-          `.praxis/quality/${state.workItem.id}/checks.json (or .praxis/quality/checks.json) with checks that name a requirementId and an acceptanceCriterionId, then verify again. Nothing was recorded.`,
+          `.flagridge/quality/${state.workItem.id}/checks.json (or .flagridge/quality/checks.json) with checks that name a requirementId and an acceptanceCriterionId, then verify again. Nothing was recorded.`,
       );
     }
     const selected = executed ?? inspectionPlan({ stories, services, profiles });
@@ -198,7 +198,7 @@ export async function buildStoryVerification(
     hostActions: open.length
       ? [
           "Review the finding expected and observed values.",
-          "Use the coding agent to write .praxis/quality/proposals/<serviceId>.json with files[].after or files[].diff.",
+          "Use the coding agent to write .flagridge/quality/proposals/<serviceId>.json with files[].after or files[].diff.",
           "Call prepare-fix only after authorization. Do not merge and do not push to main or master.",
           "Run verify-stories again with independentRerun true. The patch itself is not a verdict.",
         ]
@@ -218,7 +218,7 @@ export async function buildStoryVerification(
     evidenceSources: Object.fromEntries([
       ...scenarios
         .filter((sc) => sc.evidence.some((line) => line === "level:browser" || line === "level:e2e") && !browser.some((run) => run.scenarioIds.includes(sc.scenarioId)))
-        .map((sc): [string, EvidenceSource] => [sc.scenarioId, { kind: "browser", runner: "praxis-runtime:browser-driver (not run)", runId: `run-${randomUUID()}`, artifacts: [] }]),
+        .map((sc): [string, EvidenceSource] => [sc.scenarioId, { kind: "browser", runner: "flagridge-runtime:browser-driver (not run)", runId: `run-${randomUUID()}`, artifacts: [] }]),
       ...browser.flatMap((run) =>
         run.scenarioIds.map((id): [string, EvidenceSource] => {
           const shot = run.artifacts[id];
@@ -272,7 +272,7 @@ export async function planServiceFix(repo: string, serviceId: string, existingBr
   const proposal = hostProposal ?? (adapter ? await runIsolated<Proposal | null>({ file: adapter, cwd: repo, op: "propose", serviceId }) : null);
   if (!proposal) {
     throw new Error(
-      "HOST_EDIT_UNAVAILABLE: no coding-agent patch is available. Write .praxis/quality/proposals/" +
+      "HOST_EDIT_UNAVAILABLE: no coding-agent patch is available. Write .flagridge/quality/proposals/" +
         `${serviceId}.json and authorize prepare-fix. No files were changed.`,
     );
   }
@@ -390,7 +390,7 @@ export function serviceFixCommitRequest(planned: { change: { serviceId: string; 
   return {
     patchDigest,
     request: {
-      action: "praxis_quality_service_fix",
+      action: "flagridge_quality_service_fix",
       kind: "git_operation" as const,
       summary: `Commit a Quality fix for ${change.findingId} on branch ${change.branch}`,
       description: [
@@ -437,7 +437,7 @@ export async function commitServiceFix(
     try {
       pushApproval = await obtainUserApproval(
         {
-          action: "praxis_developer_git_publish",
+          action: "flagridge_developer_git_publish",
           kind: "git_operation",
           summary: `Push branch ${change.branch} to ${change.remote}`,
           description: [`Repository: ${repository}`, `Branch: ${change.branch}`, `Remote: ${change.remote}`, "The commit made by the Quality fix above is what is pushed."].join("\n"),
@@ -473,9 +473,9 @@ function commitServiceFixBody(
   git(root, ["add", "--", ...change.files]);
   git(root, [
     "-c",
-    "user.name=Praxis Quality",
+    "user.name=Flagridge Quality",
     "-c",
-    "user.email=quality@praxis.local",
+    "user.email=quality@flagridge.local",
     "commit",
     "-m",
     `Fix ${change.findingId} for ${change.storyIds.join(", ") || "the user story"}`,
@@ -504,7 +504,7 @@ function pushServiceFix(
   let changeRequest: string | undefined;
   const remotes = spawnSync("git", ["remote"], { cwd: root, encoding: "utf8", env: gitEnv() }).stdout ?? "";
   if (!remotes.split(/\s+/).includes("origin")) git(root, ["remote", "add", "origin", change.remote as string]);
-  // the user's own git setup authenticates the push (credential helper, ssh-agent); no token Praxis holds goes with it
+  // the user's own git setup authenticates the push (credential helper, ssh-agent); no token Flagridge holds goes with it
   const pushed = spawnSync("git", ["push", "origin", `HEAD:refs/heads/${change.branch}`], {
     cwd: root,
     encoding: "utf8",

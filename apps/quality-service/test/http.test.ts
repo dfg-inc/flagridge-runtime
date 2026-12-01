@@ -61,7 +61,7 @@ describe("HTTP path reviews", () => {
   const dirs: string[] = [];
   const stores: QualityStore[] = [];
   afterEach(() => {
-    delete process.env.PRAXIS_QUALITY_ALLOWED_ROOT;
+    delete process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT;
     while (stores.length) stores.pop()!.close();
     while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
   });
@@ -100,7 +100,7 @@ test('scale', () => assert.equal(scale(5), 10));
     dirs.push(allowed);
     const dbPath = join(allowed, "q.sqlite");
     const product = makeProduct(allowed);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowed;
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowed;
 
     const store = new QualityStore(dbPath);
     stores.push(store);
@@ -165,7 +165,7 @@ test('scale', () => assert.equal(scale(5), 10));
     const allowed = tmp();
     dirs.push(allowed);
     const product = makeProduct(allowed);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowed;
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowed;
     const store = new QualityStore(":memory:");
     stores.push(store);
 
@@ -215,7 +215,7 @@ test('scale', () => assert.equal(scale(5), 10));
     const allowed = tmp();
     dirs.push(allowed);
     const product = makeProduct(allowed);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowed;
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowed;
     const store = new QualityStore(":memory:");
     stores.push(store);
 
@@ -246,7 +246,7 @@ test('scale', () => assert.equal(scale(5), 10));
     dirs.push(allowed, outside);
     makeProduct(allowed);
     const outsideProduct = makeProduct(outside);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowed;
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowed;
     const store = new QualityStore(":memory:");
     stores.push(store);
 
@@ -280,8 +280,8 @@ test('scale', () => assert.equal(scale(5), 10));
   it("GET /reviews/:id → 404 for unknown", async () => {
     const store = new QualityStore(":memory:");
     stores.push(store);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = tmp();
-    dirs.push(process.env.PRAXIS_QUALITY_ALLOWED_ROOT);
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = tmp();
+    dirs.push(process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT);
     await withServer(store, async (base) => {
       const res = await fetch(`${base}/reviews/99999`);
       expect(res.status).toBe(404);
@@ -291,7 +291,7 @@ test('scale', () => assert.equal(scale(5), 10));
   it("POST /reviews/work-package persists SQLite review without Jira", async () => {
     const allowed = tmp();
     dirs.push(allowed);
-    process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowed;
+    process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowed;
     const product = join(allowed, "product");
     mkdirSync(product, { recursive: true });
     write(

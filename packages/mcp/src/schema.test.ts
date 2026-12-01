@@ -4,8 +4,8 @@ import { jsonSchemaToZod } from "./schema.js";
 
 describe("jsonSchemaToZod", () => {
   it("accepts numeric review ids and string arrays instead of rejecting them as strings", () => {
-    const show = TOOLS.find((tool) => tool.name === "praxis_quality_review_show");
-    const publish = TOOLS.find((tool) => tool.name === "praxis_developer_git_preview");
+    const show = TOOLS.find((tool) => tool.name === "flagridge_quality_review_show");
+    const publish = TOOLS.find((tool) => tool.name === "flagridge_developer_git_preview");
     expect(show).toBeTruthy();
     expect(publish).toBeTruthy();
     const showParsed = jsonSchemaToZod(show!.inputSchema).parse({

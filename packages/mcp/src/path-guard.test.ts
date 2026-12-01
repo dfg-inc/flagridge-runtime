@@ -8,16 +8,16 @@ import { containedPath } from "./path-guard.js";
 import type { McpEnvelope } from "./workflow-test-helpers.js";
 
 beforeAll(() => {
-  process.env.PRAXIS_TEST_APPROVALS = "1";
+  process.env.FLAGRIDGE_TEST_APPROVALS = "1";
 });
 
 /** A repository with a real file, a directory, and everything an attacker could use to point outside it. */
 function lab() {
-  const outside = mkdtempSync(join(tmpdir(), "praxis-outside-"));
+  const outside = mkdtempSync(join(tmpdir(), "flagridge-outside-"));
   writeFileSync(join(outside, "secret.txt"), "TOP-SECRET-OUTSIDE");
   mkdirSync(join(outside, "dir"));
   writeFileSync(join(outside, "dir", "deep.txt"), "DEEP-OUTSIDE");
-  const repo = realpathSync(mkdtempSync(join(tmpdir(), "praxis-guard-")));
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "flagridge-guard-")));
   mkdirSync(join(repo, "src"));
   writeFileSync(join(repo, "src", "ok.ts"), "export const ok = 1;\n");
   mkdirSync(join(repo, "sub", "deeper"), { recursive: true });
@@ -55,19 +55,19 @@ describe("containedPath: the check is on the real path", () => {
 
   it("a repository that is itself reached through a link is judged by its real location", () => {
     const { repo } = lab();
-    const alias = join(mkdtempSync(join(tmpdir(), "praxis-alias-")), "repo-alias");
+    const alias = join(mkdtempSync(join(tmpdir(), "flagridge-alias-")), "repo-alias");
     symlinkSync(repo, alias);
     expect(containedPath(alias, "src/ok.ts")).toBe(join(repo, "src", "ok.ts"));
     expect(() => containedPath(alias, "link-file.ts")).toThrow("UNSAFE_PATH");
   });
 });
 
-describe("praxis_workflow_preview: an implementation path cannot read outside the repository", () => {
-  const call = async (repo: string, args: Record<string, unknown>) => (await callTool("praxis_workflow_preview", { repo, ...args }, { role: "quality", version: "test" })) as McpEnvelope;
+describe("flagridge_workflow_preview: an implementation path cannot read outside the repository", () => {
+  const call = async (repo: string, args: Record<string, unknown>) => (await callTool("flagridge_workflow_preview", { repo, ...args }, { role: "quality", version: "test" })) as McpEnvelope;
   const apply = async (repo: string, command: object) => {
     const p = await call(repo, { command: JSON.stringify(command) });
     expect(p.ok, JSON.stringify(p.errors)).toBe(true);
-    return (await callTool("praxis_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint }, { role: "quality", version: "test" })) as McpEnvelope;
+    return (await callTool("flagridge_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint }, { role: "quality", version: "test" })) as McpEnvelope;
   };
 
   async function withRequirement() {

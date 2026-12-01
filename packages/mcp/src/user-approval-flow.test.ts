@@ -9,15 +9,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ApprovalNeedsInput, decisionContentFingerprint, decisionLogPath, storyContentFingerprint, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@praxis/contracts";
-import { createFixtureJiraProvider, createMockFetch, createMockJiraState, type JiraConfig } from "@praxis/jira";
+import { ApprovalNeedsInput, decisionContentFingerprint, decisionLogPath, storyContentFingerprint, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@flagridge/contracts";
+import { createFixtureJiraProvider, createMockFetch, createMockJiraState, type JiraConfig } from "@flagridge/jira";
 import { approvalKey, elicitationChannel, noteDialogAsked, roundTripChannel } from "./approval-channel.js";
 import { channelForOpenClassic } from "./test-user-choice.js";
 import { callTool } from "./tools.js";
 import { readPersistedState, type McpEnvelope } from "./workflow-test-helpers.js";
 
 const VERSION = "test";
-const ENV = ["PRAXIS_JIRA_BASE_URL"] as const;
+const ENV = ["FLAGRIDGE_JIRA_BASE_URL"] as const;
 let saved: Record<string, string | undefined>;
 beforeEach(() => {
   saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
@@ -47,7 +47,7 @@ const call = async (tool: string, repo: string, args: Record<string, unknown>, r
   (await callTool(tool, { repo, ...args }, { role: role as "ba", version: VERSION, approvalChannel: channel ?? channelForOpenClassic(tool, args), ...(extra ? { extra } : {}) })) as McpEnvelope;
 
 async function preview(repo: string, command: object, role = "ba") {
-  const previewed = await call("praxis_workflow_preview", repo, { command: JSON.stringify(command) }, role);
+  const previewed = await call("flagridge_workflow_preview", repo, { command: JSON.stringify(command) }, role);
   expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
   return previewed;
 }
@@ -55,7 +55,7 @@ async function preview(repo: string, command: object, role = "ba") {
 async function apply(repo: string, command: object, opts: { channel?: UserApprovalChannel; confirmation?: string; fingerprint?: string; role?: string } = {}) {
   const fingerprint = opts.fingerprint ?? ((await preview(repo, command, opts.role)).data.fingerprint as string);
   return call(
-    "praxis_workflow_apply",
+    "flagridge_workflow_apply",
     repo,
     { command: JSON.stringify(command), ...(opts.confirmation === undefined ? { confirmation: "YES" } : { confirmation: opts.confirmation }), previewFingerprint: fingerprint },
     opts.role ?? "ba",
@@ -78,7 +78,7 @@ type Persisted = {
 const state = (repo: string) => readPersistedState<Persisted>(repo);
 
 async function setup() {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-flow-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-flow-"));
   await must(repo, { action: "open", mode: "classic", projectId: "flow", title: "User approval", request: "r" });
   await must(repo, { action: "add-requirement", id: "REQ-FLW-101", statement: "The user approves.", acceptanceCriteria: ["Done."] });
   for (const n of [1, 2]) {
@@ -181,12 +181,12 @@ describe("confirming a Story: only the user can do it, and only the Story they w
     const { channel, seen } = dialog({ answer: "reject" });
     const fingerprint = (await preview(repo, command)).data.fingerprint as string;
     // fields inside the command never replace the dialog
-    const inCommand = await call("praxis_workflow_apply", repo, { command: JSON.stringify(forged), confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel);
+    const inCommand = await call("flagridge_workflow_apply", repo, { command: JSON.stringify(forged), confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel);
     expect(inCommand.ok).toBe(false);
     expect(inCommand.code).toBe("APPROVAL_REJECTED");
     expect(seen).toHaveLength(1); // the dialog was still shown: nothing the agent sent replaced it
     // arguments the tool does not declare are refused outright, before anything runs
-    const withArgs = await call("praxis_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: fingerprint, grant: { state: "APPROVED" }, approved: true }, "ba", channel);
+    const withArgs = await call("flagridge_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: fingerprint, grant: { state: "APPROVED" }, approved: true }, "ba", channel);
     expect(withArgs.ok).toBe(false);
     expect(withArgs.code).toBe("INVALID_INPUT");
     expect(seen).toHaveLength(1);
@@ -242,7 +242,7 @@ describe("a client that cannot show an approval dialog: nothing protected runs, 
     expect(state(repo).stories.every((s) => s.confirmedBehavior === false)).toBe(true);
     // nobody was asked, so nobody decided: "unavailable", never a rejection
     expect(readFileSync(decisionLogPath(repo), "utf8")).toMatch(/"decision":"unavailable","decidedBy":"nobody"/);
-    expect(existsSync(join(repo, ".praxis", "approvals"))).toBe(false);
+    expect(existsSync(join(repo, ".flagridge", "approvals"))).toBe(false);
   });
 
   it("text cannot stand in for the dialog: no phrasing of confirmation, command fields or arguments changes the outcome", async () => {
@@ -250,7 +250,7 @@ describe("a client that cannot show an approval dialog: nothing protected runs, 
     const command = confirmStory(repo, "US-FLW-001");
     const fingerprint = (await preview(repo, command)).data.fingerprint as string;
     for (const confirmation of ["YES", "yes", "APPROVED", "the user said yes"]) {
-      const result = await call("praxis_workflow_apply", repo, { command: JSON.stringify({ ...command, userApproval: { decision: "approved" }, authorization: "x" }), confirmation, previewFingerprint: fingerprint, approved: true, approvedBy: "user", userSaidYes: true });
+      const result = await call("flagridge_workflow_apply", repo, { command: JSON.stringify({ ...command, userApproval: { decision: "approved" }, authorization: "x" }), confirmation, previewFingerprint: fingerprint, approved: true, approvedBy: "user", userSaidYes: true });
       expect(result.ok, confirmation).toBe(false);
       expect(["APPROVAL_CLIENT_UI_REQUIRED", "CONFIRMATION_REQUIRED", "INVALID_INPUT"], confirmation).toContain(result.code);
     }
@@ -260,15 +260,15 @@ describe("a client that cannot show an approval dialog: nothing protected runs, 
   it("without confirmation nothing is confirmed either", async () => {
     const repo = await setup();
     const fingerprint = (await preview(repo, confirmStory(repo, "US-FLW-001"))).data.fingerprint as string;
-    const applied = await call("praxis_workflow_apply", repo, { command: JSON.stringify(confirmStory(repo, "US-FLW-001")), previewFingerprint: fingerprint });
+    const applied = await call("flagridge_workflow_apply", repo, { command: JSON.stringify(confirmStory(repo, "US-FLW-001")), previewFingerprint: fingerprint });
     expect(applied.code).toBe("CONFIRMATION_REQUIRED");
     expect(state(repo).stories.every((s) => s.confirmedBehavior === false)).toBe(true);
   });
 
   it("read-only tools, previews and the agent's own records keep working", async () => {
     const repo = await setup();
-    expect((await call("praxis_workflow_status", repo, {})).ok).toBe(true);
-    expect((await call("praxis_workflow_inspect", repo, { view: "stories" })).ok).toBe(true);
+    expect((await call("flagridge_workflow_status", repo, {})).ok).toBe(true);
+    expect((await call("flagridge_workflow_inspect", repo, { view: "stories" })).ok).toBe(true);
     const preview1 = await preview(repo, confirmStory(repo, "US-FLW-001"));
     expect((preview1.data.humanApproval as { explanation: string }).explanation).toMatch(/NOT executed/);
     const record = await apply(repo, { action: "add-requirement", id: "REQ-FLW-104", statement: "Agent notes.", acceptanceCriteria: ["x"] });
@@ -276,13 +276,13 @@ describe("a client that cannot show an approval dialog: nothing protected runs, 
   });
 
   it("the doctor says protected actions are not executed in this session", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-flow-doc-"));
-    const none = await call("praxis_doctor", repo, {});
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-flow-doc-"));
+    const none = await call("flagridge_doctor", repo, {});
     expect(none.data.approval).toMatchObject({ mode: "no-dialog" });
     expect(none.data.nextSteps.join(" ")).toMatch(/NOT executed/);
     expect(String((none.data.approval as { decisionLog: string }).decisionLog).startsWith(repo)).toBe(false);
     const { channel } = dialog({ answer: "approve" });
-    const viaDialog = await call("praxis_doctor", repo, {}, "ba", channel);
+    const viaDialog = await call("flagridge_doctor", repo, {}, "ba", channel);
     expect(viaDialog.data.approval).toMatchObject({ mode: "client-ui" });
   });
 });
@@ -297,7 +297,7 @@ describe("the MCP elicitation dialog", () => {
         return result;
       },
     })!;
-  const request: ApprovalRequest = { action: "praxis_developer_git_commit", kind: "git_operation", summary: "Commit README.md", description: "One file", subject: "s", risks: ["adds a commit"] };
+  const request: ApprovalRequest = { action: "flagridge_developer_git_commit", kind: "git_operation", summary: "Commit README.md", description: "One file", subject: "s", risks: ["adds a commit"] };
 
   it("a client without the capability gets no channel", () => {
     expect(elicitationChannel({ supported: false, elicitInput: async () => ({ action: "accept" }) })).toBeUndefined();
@@ -356,7 +356,7 @@ describe("Jira, Git and the project file: Reject runs nothing, Approve runs only
     return { jiraState, provider };
   };
   function seedProposal(repo: string, epicKey: string) {
-    const dir = join(repo, ".praxis-jira", "proposals");
+    const dir = join(repo, ".flagridge-jira", "proposals");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, `${epicKey}.json`),
@@ -384,13 +384,13 @@ describe("Jira, Git and the project file: Reject runs nothing, Approve runs only
     );
   }
   async function baSetup() {
-    process.env.PRAXIS_JIRA_BASE_URL = "https://acme.atlassian.net";
+    process.env.FLAGRIDGE_JIRA_BASE_URL = "https://acme.atlassian.net";
     const { jiraState, provider } = mock();
     const epic = await provider.createIssue({ summary: "E", issueType: "Epic" });
-    const repo = mkdtempSync(join(tmpdir(), "praxis-flow-jira-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-flow-jira-"));
     seedProposal(repo, epic.key);
     const extra = { provider };
-    const previewed = await call("praxis_ba_preview", repo, { epic: epic.key }, "ba", undefined, extra);
+    const previewed = await call("flagridge_ba_preview", repo, { epic: epic.key }, "ba", undefined, extra);
     expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
     return { jiraState, extra, repo, epic: epic.key, fingerprint: (previewed.data as { previewFingerprint: string }).previewFingerprint };
   }
@@ -399,12 +399,12 @@ describe("Jira, Git and the project file: Reject runs nothing, Approve runs only
     const { jiraState, extra, repo, epic, fingerprint } = await baSetup();
     const before = jiraState.createIssueCount;
     const { channel, seen } = dialog({ answer: "reject" });
-    const applied = await call("praxis_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel, extra);
+    const applied = await call("flagridge_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel, extra);
     expect(applied.ok).toBe(false);
     expect(applied.code).toBe("APPROVAL_REJECTED");
     expect(jiraState.createIssueCount).toBe(before);
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ action: "praxis_ba_apply", kind: "issue_tracker_mutation" });
+    expect(seen[0]).toMatchObject({ action: "flagridge_ba_apply", kind: "issue_tracker_mutation" });
     expect(seen[0]!.description).toMatch(/CREATE|Counter library/);
   });
 
@@ -412,17 +412,17 @@ describe("Jira, Git and the project file: Reject runs nothing, Approve runs only
     const { jiraState, extra, repo, epic, fingerprint } = await baSetup();
     const before = jiraState.createIssueCount;
     const { channel } = dialog({ answer: "approve" });
-    const applied = await call("praxis_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel, extra);
+    const applied = await call("flagridge_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: fingerprint }, "ba", channel, extra);
     expect(applied.ok, JSON.stringify(applied.errors)).toBe(true);
     expect(jiraState.createIssueCount).toBeGreaterThan(before);
-    expect(applied.data.approval).toEqual([expect.objectContaining({ action: "praxis_ba_apply", assurance: "client-ui" })]);
+    expect(applied.data.approval).toEqual([expect.objectContaining({ action: "flagridge_ba_apply", assurance: "client-ui" })]);
   });
 
   it("a stale preview fingerprint is refused before the user is asked, and nothing is written", async () => {
     const { jiraState, extra, repo, epic } = await baSetup();
     const before = jiraState.createIssueCount;
     const { channel, seen } = dialog({ answer: "approve" });
-    const applied = await call("praxis_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: `sha256:${"0".repeat(64)}` }, "ba", channel, extra);
+    const applied = await call("flagridge_ba_apply", repo, { epic, confirmation: "YES", previewFingerprint: `sha256:${"0".repeat(64)}` }, "ba", channel, extra);
     expect(applied.ok).toBe(false);
     expect(applied.code).toBe("APPROVAL_FINGERPRINT_MISMATCH");
     expect(seen).toHaveLength(0);
@@ -433,19 +433,19 @@ describe("Jira, Git and the project file: Reject runs nothing, Approve runs only
     const { jiraState, extra, repo, epic, fingerprint } = await baSetup();
     const before = jiraState.createIssueCount;
     const { channel, seen } = dialog({ answer: "approve" });
-    const applied = await call("praxis_ba_apply", repo, { epic, confirmation: "NO", previewFingerprint: fingerprint }, "ba", channel, extra);
+    const applied = await call("flagridge_ba_apply", repo, { epic, confirmation: "NO", previewFingerprint: fingerprint }, "ba", channel, extra);
     expect(applied.code).toBe("APPROVAL_WITHDRAWN");
     expect(seen).toHaveLength(0);
     expect(jiraState.createIssueCount).toBe(before);
   });
 
   it("the project file: Reject writes nothing, Approve writes it", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-flow-init-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-flow-init-"));
     writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "x", scripts: { test: "node --test" } })}\n`);
-    const rejected = await call("praxis_project_init_apply", repo, { confirmation: "YES" }, "ba", dialog({ answer: "reject" }).channel);
+    const rejected = await call("flagridge_project_init_apply", repo, { confirmation: "YES" }, "ba", dialog({ answer: "reject" }).channel);
     expect(rejected.code).toBe("APPROVAL_REJECTED");
     expect(existsSync(join(repo, ".project"))).toBe(false);
-    const approved = await call("praxis_project_init_apply", repo, { confirmation: "YES" }, "ba", dialog({ answer: "approve" }).channel);
+    const approved = await call("flagridge_project_init_apply", repo, { confirmation: "YES" }, "ba", dialog({ answer: "approve" }).channel);
     expect(approved.ok, JSON.stringify(approved.errors)).toBe(true);
     expect(existsSync(join(repo, ".project"))).toBe(true);
   });

@@ -3,21 +3,21 @@
  * Quality apply, mock-Jira seeding). The library functions refuse to write outside an approved action, so a script
  * that calls them directly runs each write as if the user had approved it.
  *
- * It is a test helper and says so: it needs PRAXIS_TEST_APPROVALS=1 in the environment, set by the npm script that runs
+ * It is a test helper and says so: it needs FLAGRIDGE_TEST_APPROVALS=1 in the environment, set by the npm script that runs
  * the scenario (so the switch is visible in package.json), and a repository .env can never set it. It proves the
  * product code behind the approval; it is not evidence that a person approved anything.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hasMutationLease, runApprovedForTest } from "@praxis/contracts";
+import { hasMutationLease, runApprovedForTest } from "@flagridge/contracts";
 
 export function installTestApprovals() {
-  if (process.env.PRAXIS_TEST_APPROVALS !== "1") {
-    throw new Error("test approvals: PRAXIS_TEST_APPROVALS=1 must be set by the caller (see the accept:* scripts in package.json)");
+  if (process.env.FLAGRIDGE_TEST_APPROVALS !== "1") {
+    throw new Error("test approvals: FLAGRIDGE_TEST_APPROVALS=1 must be set by the caller (see the accept:* scripts in package.json)");
   }
   // The "workspace" for fixture writes that have no repository of their own.
-  const scratch = mkdtempSync(join(tmpdir(), "praxis-test-scratch-"));
+  const scratch = mkdtempSync(join(tmpdir(), "flagridge-test-scratch-"));
   const approvals = {
     /** Runs `write` as if the user had approved `spec.action`. */
     authorized(spec, write) {
@@ -29,7 +29,7 @@ export function installTestApprovals() {
     },
     /** A tracker provider whose write methods run as approved when the caller holds no lease. */
     leasedProvider(provider, scratchRepo = scratch) {
-      const writes = new Set(["createIssue", "updateIssue", "addComment", "transitionIssue", "setIssueProperty", "createIssueLink", "writePraxisState", "writeArchitectureMetadata"]);
+      const writes = new Set(["createIssue", "updateIssue", "addComment", "transitionIssue", "setIssueProperty", "createIssueLink", "writeFlagridgeState", "writeArchitectureMetadata"]);
       return new Proxy(provider, {
         get(target, prop, receiver) {
           const value = Reflect.get(target, prop, receiver);

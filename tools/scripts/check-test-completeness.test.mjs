@@ -9,7 +9,7 @@ import { evaluate } from "./check-test-completeness.mjs";
 const script = join(dirname(fileURLToPath(import.meta.url)), "check-test-completeness.mjs");
 
 function repo(files) {
-  const root = mkdtempSync(join(tmpdir(), "praxis-tcg-"));
+  const root = mkdtempSync(join(tmpdir(), "flagridge-tcg-"));
   for (const [path, body] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), typeof body === "string" ? body : JSON.stringify(body, null, 2));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Quality + real browser acceptance on the React orders-app (the developer's code from the manual alpha.49 E2E).
- * AUTOMATED. The app is bundled with esbuild, served by the Praxis browser driver on loopback, and driven in a real Chrome by
+ * AUTOMATED. The app is bundled with esbuild, served by the Flagridge browser driver on loopback, and driven in a real Chrome by
  * Quality through the packaged Runtime: 31 acceptance criteria, 4 Stories, one service. Checks: partial coverage is not PASS,
  * a seeded Escape bug is FAILED by the browser and cannot be laundered by an agent's own record, the fix is verified again and
  * every requirement goes PASS from independent browser evidence, evidence keeps its provenance and screenshot digests,
@@ -18,7 +18,7 @@ import { build } from "esbuild";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-const chromePath = process.argv.includes("--chrome") ? process.argv[process.argv.indexOf("--chrome") + 1] : process.env.PRAXIS_BROWSER_EXECUTABLE || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const chromePath = process.argv.includes("--chrome") ? process.argv[process.argv.indexOf("--chrome") + 1] : process.env.FLAGRIDGE_BROWSER_EXECUTABLE || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 if (!existsSync(chromePath)) {
   console.error(`no Chrome at ${chromePath}; pass --chrome <path>`);
   process.exit(2);
@@ -32,10 +32,10 @@ const { packClaudeExtension } = await import("./pack-claude-extension.mjs");
 const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, hostedCleanEnv, parseDoctorEnvelope, versionNegotiationLegacy } = await import("./official-mcp-client.mjs");
 const dist = await packClaudeExtension(version);
-const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), mkdtempSync(join(tmpdir(), "praxis-qb-")));
+const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), mkdtempSync(join(tmpdir(), "flagridge-qb-")));
 
 // ---- the project: the developer's React app + react/react-dom, bundled in three variants
-const proj = mkdtempSync(join(tmpdir(), "praxis-qb-proj-"));
+const proj = mkdtempSync(join(tmpdir(), "flagridge-qb-proj-"));
 cpSync(join(root, "tools", "fixtures", "orders-react-app"), proj, { recursive: true });
 const npm = spawnSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: proj, encoding: "utf8" });
 if (npm.status !== 0) {
@@ -96,26 +96,26 @@ async function scenario(id, title, fn) {
   console.error(`${cur.status === "PASS" ? "  ok  " : "  FAIL"} ${id} ${title}${cur.error ? `\n        ${cur.error}` : ` (${cur.checks} checks)`}`);
 }
 
-const serverEnv = (extra = {}) => ({ ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, PRAXIS_SKIP_DOTENV: "1", PRAXIS_TEST_REVIEW_NO_BROWSER: "1", PRAXIS_BROWSER_EXECUTABLE: chromePath, PRAXIS_PLAYWRIGHT_DIR: root, ...extra });
+const serverEnv = (extra = {}) => ({ ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, FLAGRIDGE_SKIP_DOTENV: "1", FLAGRIDGE_TEST_REVIEW_NO_BROWSER: "1", FLAGRIDGE_BROWSER_EXECUTABLE: chromePath, FLAGRIDGE_PLAYWRIGHT_DIR: root, ...extra });
 async function open(env) {
   return connectOfficialMcp({ command: process.execPath, args: extracted.args, cwd: extracted.dest, env, versionNegotiation: versionNegotiationLegacy(), elicit: async () => ({ action: "accept", content: { decision: "approve" } }), timeoutMs: 300_000, clientVersion: version });
 }
 const call = async (s, name, args) => parseDoctorEnvelope(await s.client.callTool({ name, arguments: args })) ?? { ok: false, code: "NO_ENVELOPE" };
 const agent = await open(serverEnv());
-const stateOf = (id) => JSON.parse(readFileSync(join(proj, ".praxis", "workflow", "items", `${id}.json`), "utf8"));
+const stateOf = (id) => JSON.parse(readFileSync(join(proj, ".flagridge", "workflow", "items", `${id}.json`), "utf8"));
 async function must(command, wi, session = agent) {
   const extra = wi ? { workItemId: wi } : {};
-  const p = await call(session, "praxis_workflow_preview", { repo: proj, command: JSON.stringify(command), ...extra });
+  const p = await call(session, "flagridge_workflow_preview", { repo: proj, command: JSON.stringify(command), ...extra });
   if (!p.ok) throw new Error(`${command.action} preview: ${p.code} ${JSON.stringify(p.errors)}`);
-  const a = await call(session, "praxis_workflow_apply", { repo: proj, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
+  const a = await call(session, "flagridge_workflow_apply", { repo: proj, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
   if (!a.ok) throw new Error(`${command.action}: ${a.code} ${JSON.stringify(a.errors)}`);
   return a;
 }
 async function tryApply(command, wi, session = agent) {
   const extra = { workItemId: wi };
-  const p = await call(session, "praxis_workflow_preview", { repo: proj, command: JSON.stringify(command), ...extra });
+  const p = await call(session, "flagridge_workflow_preview", { repo: proj, command: JSON.stringify(command), ...extra });
   if (!p.ok) return p;
-  return call(session, "praxis_workflow_apply", { repo: proj, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
+  return call(session, "flagridge_workflow_apply", { repo: proj, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
 }
 
 // ---- the work item: 5 requirements, 31 criteria, 4 Stories, one service
@@ -133,7 +133,7 @@ for (const [id, reqs, capability, value] of STORIES)
   await must({ action: "add-story", id, requirementIds: reqs, actor: "manager", narrative: `As a manager, I want to ${capability}, so that ${value}.`, objective: capability, userValue: value, happyPath: ["do it"], acceptanceCriteria: reqs.flatMap(acIds).map((c) => ({ id: c, given: "the orders page", when: "the manager acts", then: "the criterion holds" })), expectedResults: ["done"], serviceIds: ["svc-web"], confirmedBehavior: false }, wi);
 await must({ action: "set-service", service: { id: "svc-web", name: "Orders web", kind: "frontend", localPath: proj, responsibilities: ["orders page"], requirementIds: Object.keys(COUNTS), dependsOn: [], status: "in_progress" } }, wi);
 await must({ action: "record-implementation", id: "IMPL-ORD-001", serviceId: "svc-web", requirementIds: Object.keys(COUNTS), path: "src/pages/OrdersPage.jsx", summary: "filter, side card, URL state" }, wi);
-const inspected = (await call(agent, "praxis_workflow_inspect", { repo: proj, workItemId: wi, view: "stories" })).data;
+const inspected = (await call(agent, "flagridge_workflow_inspect", { repo: proj, workItemId: wi, view: "stories" })).data;
 for (const story of inspected.stories) {
   const command = { action: "confirm-story", id: story.id, revision: story.revision, contentFingerprint: story.contentFingerprint };
   await must(command, wi);
@@ -186,8 +186,8 @@ const checkFor = (ac, extra = {}) => {
 const allAcs = Object.keys(COUNTS).flatMap(acIds);
 eq(allAcs.length, 31, "the work item has 31 acceptance criteria");
 const writeChecks = (acs, browser = { serve: { root: "dist", spa: true } }) => {
-  mkdirSync(join(proj, ".praxis", "quality", wi), { recursive: true });
-  writeFileSync(join(proj, ".praxis", "quality", wi, "checks.json"), JSON.stringify({ browser, checks: acs.map((a) => checkFor(a)) }, null, 1));
+  mkdirSync(join(proj, ".flagridge", "quality", wi), { recursive: true });
+  writeFileSync(join(proj, ".flagridge", "quality", wi, "checks.json"), JSON.stringify({ browser, checks: acs.map((a) => checkFor(a)) }, null, 1));
 };
 const verify = (rerun) => must({ action: "verify-stories", independentRerun: rerun }, wi);
 const coverageOf = (id) => stateOf(wi).coverage.find((e) => e.scenarioId === id);
@@ -226,7 +226,7 @@ await scenario("Q02", "A seeded Escape bug: the browser FAILS the criterion, the
   const overwrite = await tryApply({ action: "record-verification", independentRerun: true, scenarios: [{ storyId: "US-ORD-003", requirementId: "REQ-ORD-002", acceptanceCriterionId: "REQ-ORD-002-AC-09", scenarioId: "B-REQ-ORD-002-AC-09", kind: "happy", serviceId: "svc-web", status: "PASS", critical: true, evidence: ["trust me"] }], findings: [] }, wi);
   check(!overwrite.ok && /cannot overwrite|EVIDENCE_PROTECTED/.test(JSON.stringify(overwrite)), `an agent cannot overwrite the browser result: ${overwrite.code}`);
   eq(coverageOf("B-REQ-ORD-002-AC-09").status, "FAIL", "the browser result stands");
-  const shots = readdirSync(join(proj, ".praxis", "quality", wi, "artifacts"));
+  const shots = readdirSync(join(proj, ".flagridge", "quality", wi, "artifacts"));
   check(shots.length >= 2, "each run keeps its own artifacts directory");
 });
 
@@ -242,7 +242,7 @@ await scenario("Q03", "The Developer fixes it and the checks are verified again:
   check(stateOf(wi).coverageRevision > revisionBefore, "coverage revision advanced");
   check(coverageOf("AGENT-ESC")?.source.kind === "agent" || coverageOf("AGENT-ESC") === undefined, "the agent attestation is not promoted");
   // one model: feature-verdict computes the same evidence verdict, readiness is the only difference
-  const fv = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
+  const fv = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
   eq(fv.data.result.evidence.verdict, "PASS", "feature-verdict agrees about the evidence");
   const stories = fv.data.result.evidence.stories;
   check(stories.length === 4 && stories.every((s) => s.verdict === "PASS" && s.counts.missing === 0), `all 4 Stories are PASS: ${JSON.stringify(stories.map((s) => s.verdict))}`);
@@ -251,27 +251,27 @@ await scenario("Q03", "The Developer fixes it and the checks are verified again:
 await scenario("Q04", "A change after the verdict makes the evidence stale: a revised criterion is not proven by the older result", async () => {
   const state = stateOf(wi);
   const ac = state.requirements.find((r) => r.id === "REQ-ORD-003").acceptanceCriteria[0];
-  const f = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "revise-acceptance", edits: [{ id: ac.id, statement: "When the filter changes and the open order is no longer listed, the card closes and the row is deselected.", expectedRevision: ac.revision }] }) });
+  const f = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "revise-acceptance", edits: [{ id: ac.id, statement: "When the filter changes and the open order is no longer listed, the card closes and the row is deselected.", expectedRevision: ac.revision }] }) });
   // a rewording is the user's act: the preview shows it awaits approval, and nothing is written by previewing
   check(f.ok && f.data.result.awaitingUserApproval, `the rewording awaits the user: ${JSON.stringify(f.errors ?? f.data.result)}`);
-  const a = await call(agent, "praxis_workflow_apply", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "revise-acceptance", edits: [{ id: ac.id, statement: "When the filter changes and the open order is no longer listed, the card closes and the row is deselected.", expectedRevision: ac.revision }] }), confirmation: "YES", previewFingerprint: f.data.fingerprint });
+  const a = await call(agent, "flagridge_workflow_apply", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "revise-acceptance", edits: [{ id: ac.id, statement: "When the filter changes and the open order is no longer listed, the card closes and the row is deselected.", expectedRevision: ac.revision }] }), confirmation: "YES", previewFingerprint: f.data.fingerprint });
   check(a.ok, `rewording applied after the user's approval: ${JSON.stringify(a.errors)}`);
-  const fv = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
+  const fv = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
   const ev = fv.data.result.evidence;
   eq(ev.verdict, "FAIL", "the reworded criterion needs a new result");
   check(ev.gaps.join("\n").includes("REQ-ORD-003-AC-01") && /older revision/.test(ev.gaps.join("\n")), `the gap names the criterion and says the result is for an older revision: ${ev.gaps.join(" | ")}`);
   await verify(true);
-  const again = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
+  const again = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
   eq(again.data.result.evidence.verdict, "PASS_WITH_RISKS", "all criteria are proven again, but the reworded Story is no longer confirmed");
   check(again.data.result.evidence.gaps.join("\n").includes("story-unconfirmed:US-ORD-003@"), "the gap says the Story needs the user's confirmation again");
-  const story = (await call(agent, "praxis_workflow_inspect", { repo: proj, workItemId: wi, view: "stories" })).data.stories.find((x) => x.id === "US-ORD-003");
+  const story = (await call(agent, "flagridge_workflow_inspect", { repo: proj, workItemId: wi, view: "stories" })).data.stories.find((x) => x.id === "US-ORD-003");
   await must({ action: "confirm-story", id: story.id, revision: story.revision, contentFingerprint: story.contentFingerprint }, wi);
-  const final = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
+  const final = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "feature-verdict" }) });
   eq(final.data.result.evidence.verdict, "PASS", "after the user confirms the reworded Story the evidence is PASS");
 });
 
 await scenario("Q05", "No browser available: every browser check is BLOCKED with the reason, nothing is passed, previous evidence is not silently reused as new", async () => {
-  const blind = await open(serverEnv({ PRAXIS_BROWSER_EXECUTABLE: "/nonexistent/chrome", PRAXIS_PLAYWRIGHT_DIR: join(proj, "no-such-dir") }));
+  const blind = await open(serverEnv({ FLAGRIDGE_BROWSER_EXECUTABLE: "/nonexistent/chrome", FLAGRIDGE_PLAYWRIGHT_DIR: join(proj, "no-such-dir") }));
   try {
     const r = (await must({ action: "verify-stories", independentRerun: true }, wi, blind)).data.result;
     eq(r.verdict, "FAIL", "feature verdict without a browser");
@@ -288,17 +288,17 @@ await scenario("Q05", "No browser available: every browser check is BLOCKED with
 
 await scenario("Q06", "Hostile checks are refused as data, an app that reaches outside is FAILED, a check outside the served root cannot read files", async () => {
   const bad = (steps) => {
-    mkdirSync(join(proj, ".praxis", "quality", wi), { recursive: true });
-    writeFileSync(join(proj, ".praxis", "quality", wi, "checks.json"), JSON.stringify({ browser: { serve: { root: "dist" } }, checks: [{ ...checkFor("REQ-ORD-001-AC-04"), steps }] }));
+    mkdirSync(join(proj, ".flagridge", "quality", wi), { recursive: true });
+    writeFileSync(join(proj, ".flagridge", "quality", wi, "checks.json"), JSON.stringify({ browser: { serve: { root: "dist" } }, checks: [{ ...checkFor("REQ-ORD-001-AC-04"), steps }] }));
   };
   for (const [name, steps] of [["evaluate", [{ evaluate: "document.cookie" }]], ["absolute goto", [{ goto: "http://example.com/" }]], ["protocol-relative goto", [{ goto: "//example.com/" }]], ["two keys in a step", [{ goto: "/", click: "a" }]], ["empty", []]]) {
     bad(steps);
-    const p = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "verify-stories", independentRerun: true }) });
+    const p = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "verify-stories", independentRerun: true }) });
     check(!p.ok && /CHECKS_INVALID/.test(JSON.stringify(p)), `${name} is refused before anything runs: ${JSON.stringify(p.errors ?? p.code).slice(0, 160)}`);
   }
-  mkdirSync(join(proj, ".praxis", "quality", wi), { recursive: true });
-  writeFileSync(join(proj, ".praxis", "quality", wi, "checks.json"), JSON.stringify({ browser: { serve: { root: "../outside" } }, checks: [checkFor("REQ-ORD-001-AC-04")] }));
-  const outside = await call(agent, "praxis_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "verify-stories", independentRerun: true }) });
+  mkdirSync(join(proj, ".flagridge", "quality", wi), { recursive: true });
+  writeFileSync(join(proj, ".flagridge", "quality", wi, "checks.json"), JSON.stringify({ browser: { serve: { root: "../outside" } }, checks: [checkFor("REQ-ORD-001-AC-04")] }));
+  const outside = await call(agent, "flagridge_workflow_preview", { repo: proj, workItemId: wi, command: JSON.stringify({ action: "verify-stories", independentRerun: true }) });
   const outEntry = outside.ok ? outside.data.result.scenarios?.find((s) => s.scenarioId === "B-REQ-ORD-001-AC-04") : null;
   check(outEntry?.status === "BLOCKED" && outEntry.evidence.some((l) => /outside the service directory|missing/.test(l)), `a serve root outside the project is BLOCKED: ${JSON.stringify(outEntry?.evidence)}`);
   await bundle("dist-leak", { slim: true, leak: true });
@@ -319,12 +319,12 @@ await scenario("Q07", "Real work-item reality: the lab's Quality state and a re-
   await verify(true);
   const state = stateOf(wi);
   const legacy = { ...state, coverage: state.coverage.map(({ source, recordedAt, acceptanceCriterionRevision, ...rest }) => rest), coverageRevision: undefined };
-  const copy = mkdtempSync(join(tmpdir(), "praxis-qb-legacy-"));
-  mkdirSync(join(copy, ".praxis", "workflow", "items"), { recursive: true });
-  const layout = JSON.parse(readFileSync(join(proj, ".praxis", "workflow", "index.json"), "utf8"));
-  writeFileSync(join(copy, ".praxis", "workflow", "index.json"), JSON.stringify(layout));
-  writeFileSync(join(copy, ".praxis", "workflow", "items", `${wi}.json`), JSON.stringify(legacy));
-  const s = await call(agent, "praxis_workflow_inspect", { repo: copy, workItemId: wi, view: "quality" });
+  const copy = mkdtempSync(join(tmpdir(), "flagridge-qb-legacy-"));
+  mkdirSync(join(copy, ".flagridge", "workflow", "items"), { recursive: true });
+  const layout = JSON.parse(readFileSync(join(proj, ".flagridge", "workflow", "index.json"), "utf8"));
+  writeFileSync(join(copy, ".flagridge", "workflow", "index.json"), JSON.stringify(layout));
+  writeFileSync(join(copy, ".flagridge", "workflow", "items", `${wi}.json`), JSON.stringify(legacy));
+  const s = await call(agent, "flagridge_workflow_inspect", { repo: copy, workItemId: wi, view: "quality" });
   check(s.ok, `a state saved before provenance existed is read: ${JSON.stringify(s.errors)}`);
   const evs = s.data.quality.requirementEvidence;
   eq(evs.map((x) => `${x.requirementId}:${x.status}:${x.verdict}`).sort(), ["REQ-ORD-001:executed:PASS_WITH_RISKS", "REQ-ORD-002:executed:PASS_WITH_RISKS", "REQ-ORD-003:executed:FAIL", "REQ-ORD-004:executed:PASS_WITH_RISKS", "REQ-ORD-005:executed:PASS_WITH_RISKS"], "results recorded before provenance existed are read but are not independent proof (PASS_WITH_RISKS until verify-stories runs again); the criterion revised since (REQ-ORD-003-AC-01) is stale");

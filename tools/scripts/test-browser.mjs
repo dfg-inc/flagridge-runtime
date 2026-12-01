@@ -9,7 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const base = mkdtempSync(join(tmpdir(), "praxis-test-browser-"));
+const base = mkdtempSync(join(tmpdir(), "flagridge-test-browser-"));
 const bin = join(base, "bin");
 const capture = join(base, "opened");
 mkdirSync(bin);

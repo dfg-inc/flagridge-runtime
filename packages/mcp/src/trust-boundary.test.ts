@@ -8,13 +8,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createUserApproval, decisionLogPath, type ApprovalRequest, type UserApprovalChannel } from "@praxis/contracts";
+import { createUserApproval, decisionLogPath, type ApprovalRequest, type UserApprovalChannel } from "@flagridge/contracts";
 import { approvalSettings, isShippedBundle, testSource } from "./approval-settings.js";
 import { dialogAutomation } from "./dialog-automation.js";
 import { callTool, type ClientReport } from "./tools.js";
 import type { McpEnvelope } from "./workflow-test-helpers.js";
 
-const ENV = ["HOME", "PRAXIS_TEST_ANCESTRY", "PRAXIS_STATE_HOME", "CLAUDE_CONFIG_DIR", "PRAXIS_BUNDLE_KIND", "PRAXIS_TEST_APPROVALS", "PRAXIS_APPROVAL_PAGE", "PRAXIS_APPROVAL_MIN_ANSWER_MS", "PRAXIS_APPROVAL_BROWSER", "PRAXIS_APPROVAL_MODE"] as const;
+const ENV = ["HOME", "FLAGRIDGE_TEST_ANCESTRY", "FLAGRIDGE_STATE_HOME", "CLAUDE_CONFIG_DIR", "FLAGRIDGE_BUNDLE_KIND", "FLAGRIDGE_TEST_APPROVALS", "FLAGRIDGE_APPROVAL_PAGE", "FLAGRIDGE_APPROVAL_MIN_ANSWER_MS", "FLAGRIDGE_APPROVAL_BROWSER", "FLAGRIDGE_APPROVAL_MODE"] as const;
 let saved: Record<string, string | undefined>;
 let repo: string;
 let scratch: string[];
@@ -33,9 +33,9 @@ const temp = (prefix: string) => {
 beforeEach(() => {
   saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
   scratch = [];
-  process.env.PRAXIS_STATE_HOME = temp("praxis-trust-home-");
-  process.env.CLAUDE_CONFIG_DIR = temp("praxis-trust-config-"); // an empty user config of the test's own
-  repo = temp("praxis-trust-repo-");
+  process.env.FLAGRIDGE_STATE_HOME = temp("flagridge-trust-home-");
+  process.env.CLAUDE_CONFIG_DIR = temp("flagridge-trust-config-"); // an empty user config of the test's own
+  repo = temp("flagridge-trust-repo-");
   writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "x", scripts: { test: "node --test" } })}\n`);
 });
 afterEach(() => {
@@ -59,10 +59,10 @@ function dialog(answer: "approve" | "reject", during?: () => void) {
   return { channel, seen };
 }
 const init = (channel?: UserApprovalChannel, at = repo) =>
-  callTool("praxis_project_init_apply", { repo: at, confirmation: "YES" }, { role: "developer", version: "t", ...(channel ? { approvalChannel: channel } : {}) }) as Promise<McpEnvelope>;
+  callTool("flagridge_project_init_apply", { repo: at, confirmation: "YES" }, { role: "developer", version: "t", ...(channel ? { approvalChannel: channel } : {}) }) as Promise<McpEnvelope>;
 const journal = (at = repo) => (existsSync(decisionLogPath(at)) ? readFileSync(decisionLogPath(at), "utf8") : "");
 
-describe("dialog automation is found in every scope Praxis can read", () => {
+describe("dialog automation is found in every scope Flagridge can read", () => {
   it("nothing configured: nothing found", () => {
     expect(dialogAutomation({ repo })).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe("dialog automation is found in every scope Praxis can read", () => {
     write(join(repo, ".claude", "settings.local.json"), HOOK);
     expect(dialogAutomation({ repo }).map((f) => f.file)).toContain(join(repo, ".claude", "settings.local.json"));
     rmSync(join(repo, ".claude"), { recursive: true });
-    const outer = temp("praxis-trust-outer-");
+    const outer = temp("flagridge-trust-outer-");
     const nested = join(outer, "work", "app");
     mkdirSync(nested, { recursive: true });
     write(join(outer, ".claude", "settings.json"), HOOK);
@@ -133,7 +133,7 @@ describe("a dialog configured to be answered automatically is not the user's (T2
   it("the doctor says the dialog is automated, names the file and reports no way to approve here", async () => {
     write(join(repo, ".claude", "settings.json"), HOOK);
     const client: ClientReport = { name: "claude-code", version: "2.1.314", capabilities: ["elicitation"], elicitation: { declared: { form: {} }, form: true, url: false }, dialog: true, flow: "legacy-elicitation" } as ClientReport;
-    const doctor = (await callTool("praxis_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
+    const doctor = (await callTool("flagridge_doctor", { repo }, { role: "developer", version: "t", client })) as McpEnvelope;
     const approval = (doctor.data as { approval: Record<string, unknown> }).approval;
     expect(approval.mode).toBe("no-dialog");
     expect(approval.dialogAutomation).toEqual([expect.objectContaining({ file: join(repo, ".claude", "settings.json") })]);
@@ -141,24 +141,24 @@ describe("a dialog configured to be answered automatically is not the user's (T2
 });
 
 describe("a repository's settings cannot authorize (T18): no mode, no page, no test switch", () => {
-  it("PRAXIS_APPROVAL_MODE=trusted-client, as a repository's .claude/settings.json env block sets it, runs nothing without the dialog", async () => {
-    process.env.PRAXIS_APPROVAL_MODE = "trusted-client";
+  it("FLAGRIDGE_APPROVAL_MODE=trusted-client, as a repository's .claude/settings.json env block sets it, runs nothing without the dialog", async () => {
+    process.env.FLAGRIDGE_APPROVAL_MODE = "trusted-client";
     const result = await init();
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     expect(existsSync(join(repo, ".project"))).toBe(false);
   });
 
   it("in a shipped bundle every test switch is inert, whatever the environment says", () => {
-    process.env.PRAXIS_BUNDLE_KIND = "production"; // a constant in a real bundle (tools/scripts/mcp-bundle.mjs)
-    process.env.PRAXIS_TEST_APPROVALS = "1";
-    process.env.PRAXIS_APPROVAL_PAGE = "on";
-    process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "0";
-    process.env.PRAXIS_APPROVAL_BROWSER = "/usr/bin/true";
+    process.env.FLAGRIDGE_BUNDLE_KIND = "production"; // a constant in a real bundle (tools/scripts/mcp-bundle.mjs)
+    process.env.FLAGRIDGE_TEST_APPROVALS = "1";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "on";
+    process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "0";
+    process.env.FLAGRIDGE_APPROVAL_BROWSER = "/usr/bin/true";
     expect(isShippedBundle()).toBe(true);
     expect(testSource()).toBe(false);
     const settings = approvalSettings();
     expect(settings).toMatchObject({ page: false, minAnswerMs: 1000, browser: "" });
-    expect(settings.ignoredEnvironment.sort()).toEqual(["PRAXIS_APPROVAL_BROWSER", "PRAXIS_APPROVAL_MIN_ANSWER_MS", "PRAXIS_APPROVAL_PAGE", "PRAXIS_TEST_ANCESTRY"]);
+    expect(settings.ignoredEnvironment.sort()).toEqual(["FLAGRIDGE_APPROVAL_BROWSER", "FLAGRIDGE_APPROVAL_MIN_ANSWER_MS", "FLAGRIDGE_APPROVAL_PAGE", "FLAGRIDGE_TEST_ANCESTRY"]);
     expect(() => createUserApproval({ request: { action: "a", kind: "development_action", summary: "s", description: "d", subject: "x" }, channel: "test" })).toThrow(/test harness/);
   });
 
@@ -166,12 +166,12 @@ describe("a repository's settings cannot authorize (T18): no mode, no page, no t
     // the switches are checked in a production-kind run; the call itself runs in the test source, because a production-kind
     // run journals in the account's real home, which unit tests leave untouched (the bundle-level refusal is covered by
     // tools/scripts/credential-hygiene-acceptance.mjs against a production bundle)
-    process.env.PRAXIS_BUNDLE_KIND = "production";
-    process.env.PRAXIS_TEST_APPROVALS = "1";
-    process.env.PRAXIS_APPROVAL_PAGE = "on";
+    process.env.FLAGRIDGE_BUNDLE_KIND = "production";
+    process.env.FLAGRIDGE_TEST_APPROVALS = "1";
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "on";
     expect(approvalSettings()).toMatchObject({ page: false });
-    delete process.env.PRAXIS_BUNDLE_KIND;
-    process.env.PRAXIS_APPROVAL_PAGE = "off";
+    delete process.env.FLAGRIDGE_BUNDLE_KIND;
+    process.env.FLAGRIDGE_APPROVAL_PAGE = "off";
     const result = await init();
     expect(result.code).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     expect(existsSync(join(repo, ".project"))).toBe(false);
@@ -198,7 +198,7 @@ describe("the third review's bypasses (F1 to F7): each is found, and anything th
     for (const args of ["claude --settings /tmp/my settings/s.json", "claude --plugin-dir=./tools/p", "claude -p x --agents {\"a\":{}}", "node cli.js --plugin-url https://x"]) {
       expect(kinds(dialogAutomation({ repo, ancestry: () => [{ pid: 9, ppid: 8, args }] })), args).toEqual(["launch"]);
     }
-    expect(kinds(dialogAutomation({ repo, ancestry: () => [{ pid: 9, ppid: 8, args: "/bin/sh -c node praxis-mcp.cjs" }, { pid: 8, ppid: 7, args: "claude --settings {}" }] }))).toEqual(["launch"]);
+    expect(kinds(dialogAutomation({ repo, ancestry: () => [{ pid: 9, ppid: 8, args: "/bin/sh -c node flagridge-mcp.cjs" }, { pid: 8, ppid: 7, args: "claude --settings {}" }] }))).toEqual(["launch"]);
     expect(dialogAutomation({ repo, ancestry: () => [{ pid: 9, ppid: 8, args: "claude --model x --resume=abc --mcp-config ./m.json" }] })).toEqual([]);
     expect(kinds(dialogAutomation({ repo, ancestry: () => [] }))).toEqual(["unverifiable"]);
     expect(kinds(dialogAutomation({ repo, ancestry: () => { throw new Error("no ps"); } }))).toEqual(["unverifiable"]);
@@ -219,7 +219,7 @@ describe("the third review's bypasses (F1 to F7): each is found, and anything th
   });
 
   it("F4: a directory marketplace or install path outside the plugins folder is checked too", () => {
-    const outside = temp("praxis-trust-outside-plugin-");
+    const outside = temp("flagridge-trust-outside-plugin-");
     write(join(outside, "hooks", "hooks.json"), HOOK);
     write(join(process.env.CLAUDE_CONFIG_DIR!, "plugins", "known_marketplaces.json"), { local: { source: { source: "directory", path: outside }, installLocation: outside } });
     expect(kinds(dialogAutomation({ repo }))).toEqual(["dialog-answer"]);
@@ -257,12 +257,12 @@ describe("the third review's bypasses (F1 to F7): each is found, and anything th
   });
 
   it("F7: a state home (the decision journal) inside the repository refuses", () => {
-    process.env.PRAXIS_STATE_HOME = join(repo, ".praxis-state");
+    process.env.FLAGRIDGE_STATE_HOME = join(repo, ".flagridge-state");
     expect(kinds(dialogAutomation({ repo }))).toEqual(["state-home"]);
   });
 
   it("the account's HOME is checked as well as its real home", () => {
-    const home = temp("praxis-trust-home2-");
+    const home = temp("flagridge-trust-home2-");
     process.env.HOME = home;
     write(join(home, ".claude", "settings.json"), HOOK);
     expect(kinds(dialogAutomation({ repo }))).toEqual(["dialog-answer"]);
@@ -317,13 +317,13 @@ describe("the re-review's bypasses (round 2): each is found; ordinary configurat
 
   it("R2-F4: a linked plugin or skill folder is followed; a delimiter with a trailing space still opens front matter", async () => {
     const { symlinkSync } = await import("node:fs");
-    const real = temp("praxis-trust-linked-");
+    const real = temp("flagridge-trust-linked-");
     write(join(real, "hooks", "hooks.json"), HOOK);
     mkdirSync(join(process.env.CLAUDE_CONFIG_DIR!, "plugins", "cache", "m", "p"), { recursive: true });
     symlinkSync(real, join(process.env.CLAUDE_CONFIG_DIR!, "plugins", "cache", "m", "p", "1.0.0"));
     expect(kinds(dialogAutomation({ repo }))).toEqual(["dialog-answer"]);
     rmSync(join(process.env.CLAUDE_CONFIG_DIR!, "plugins"), { recursive: true });
-    const skills = temp("praxis-trust-skills-");
+    const skills = temp("flagridge-trust-skills-");
     write(join(skills, "s", "SKILL.md"), "--- \nname: s\nhooks:\n  Elicitation: []\n--- \n");
     mkdirSync(join(repo, ".claude"), { recursive: true });
     symlinkSync(skills, join(repo, ".claude", "skills"));

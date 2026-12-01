@@ -16,7 +16,7 @@ import {
   reviewProgress,
   storyContentFingerprint,
   type WorkflowState,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import { acceptanceView, listWorkItems, loadWorkflow, WorkItemError } from "./workflow-store.js";
 
 /**
@@ -38,7 +38,7 @@ function integrityOf(state: WorkflowState, kind: SubjectKind, id: string, claime
   return annotationOf(state)?.subjects[subjectKey(kind, id)]?.status ?? "accepted";
 }
 
-export const INSPECT_SCHEMA = "praxis.workflow.inspect.v1";
+export const INSPECT_SCHEMA = "flagridge.workflow.inspect.v1";
 export const INSPECT_VIEWS = [
   "overview",
   "requirements",
@@ -243,7 +243,7 @@ function decisions(state: WorkflowState) {
 
 async function workPackages(repo: string) {
   try {
-    const ops = await import("@praxis/cli/operations");
+    const ops = await import("@flagridge/cli/operations");
     const listed = await ops.workPackageListOp({ repo });
     return {
       available: true as const,
@@ -365,7 +365,7 @@ export async function inspectWorkflow(
   const state = loadWorkflow(repo, args.workItemId);
   if (!state) {
     if (view === "overview") return { schema: INSPECT_SCHEMA, view, present: false, workItems: [] };
-    throw new WorkItemError("INSPECT_NOT_FOUND", "this repository has no Praxis workflow to inspect");
+    throw new WorkItemError("INSPECT_NOT_FOUND", "this repository has no Flagridge workflow to inspect");
   }
   const id = args.id;
   const section = async (name: Exclude<InspectView, "all">): Promise<unknown> => {
@@ -430,7 +430,7 @@ export function developerWorkItemStatus(repo: string, workItemId: string): Recor
   const resume = resumeWorkflow(state);
   const toDeveloper = [...state.handoffs].reverse().find((h) => h.targetRole === "developer");
   return scrub(repo, {
-    schema: "praxis.developer.status.v1",
+    schema: "flagridge.developer.status.v1",
     readOnly: true,
     identity: { kind: "work-item-id", input: workItemId },
     workItemId: state.workItem.id,

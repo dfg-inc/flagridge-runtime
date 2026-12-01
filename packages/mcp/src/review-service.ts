@@ -28,7 +28,7 @@ import {
   describeApproval,
   DECISION_LEDGER_UNAVAILABLE,
   WorkflowError,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import { applyApprovedBatch, applyRuntimeCommand, loadWorkflow, persistedDigest } from "./workflow-store.js";
 import { isShippedBundle } from "./approval-settings.js";
 
@@ -36,7 +36,7 @@ import { isShippedBundle } from "./approval-settings.js";
  * The HTML reviews. The page is a view; the workflow state is the source of truth.
  *
  * Decisions (accepting or rejecting something) are recorded in one way only: the client's own approval dialog shows exactly
- * those decisions and the user approves them (praxis_review_apply). Save in the served page no longer records anything: it
+ * those decisions and the user approves them (flagridge_review_apply). Save in the served page no longer records anything: it
  * hands the decisions to the Runtime (fromPage), and the dialog then asks. A page served on 127.0.0.1 can be operated by
  * anything that runs as the user (a shell reads the link, browser automation clicks), so a click there is never taken as the
  * user's decision (released 0.1.0-alpha.48 to alpha.49.1 took it as one). Without a working dialog, decisions are not recorded.
@@ -54,7 +54,7 @@ let port = 0;
 export const isReviewView = (value: unknown): value is ReviewView => typeof value === "string" && (REVIEW_VIEWS as readonly string[]).includes(value);
 
 export function reviewDir(repo: string, workItemId: string): string {
-  return join(repo, ".praxis", "workflow", "reviews", workItemId);
+  return join(repo, ".flagridge", "workflow", "reviews", workItemId);
 }
 
 function requireState(repo: string, workItemId?: string): WorkflowState {
@@ -108,7 +108,7 @@ function note(repo: string, workItemId: string, view: ReviewView, how: string, s
 }
 
 /**
- * Decisions sent from a served page, waiting for praxis_review_apply (fromPage) to show them in the client's dialog. Kept in
+ * Decisions sent from a served page, waiting for flagridge_review_apply (fromPage) to show them in the client's dialog. Kept in
  * memory only, one per work item and view; never recorded by the page itself.
  */
 const handedOver = new Map<string, { submission: unknown; at: number }>();
@@ -226,9 +226,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   session.lastUsed = Date.now();
   if (req.method === "GET" && !match[2]) {
     if (Date.now() > session.loadUntil || !safeEqual(url.searchParams.get("t") ?? "", session.loadToken)) {
-      // The address without its secret opens nothing, on purpose: only the browser tab Praxis opened can save a decision. Say so, and say what to do.
+      // The address without its secret opens nothing, on purpose: only the browser tab Flagridge opened can save a decision. Say so, and say what to do.
       res.writeHead(403, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
-      res.end(`<!doctype html><meta charset="utf-8"><title>Review link</title><body style="font:16px system-ui;max-width:40em;margin:3em auto;padding:0 1em"><h1>This review link does not open here</h1><p>A review page opens only from the tab Praxis opened for you, and the link works for a few minutes. If you closed that tab or too much time has passed, ask Claude to open the review again (it calls <code>praxis_review_render</code> with <code>reopen: true</code>). Your saved decisions are not affected.</p></body>`);
+      res.end(`<!doctype html><meta charset="utf-8"><title>Review link</title><body style="font:16px system-ui;max-width:40em;margin:3em auto;padding:0 1em"><h1>This review link does not open here</h1><p>A review page opens only from the tab Flagridge opened for you, and the link works for a few minutes. If you closed that tab or too much time has passed, ask Claude to open the review again (it calls <code>flagridge_review_render</code> with <code>reopen: true</code>). Your saved decisions are not affected.</p></body>`);
       return;
     }
     try {
@@ -251,7 +251,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (req.method === "POST" && match[2]) {
-    const presented = String(req.headers["x-praxis-review-token"] ?? "");
+    const presented = String(req.headers["x-flagridge-review-token"] ?? "");
     if (![...session.saveTokens].some((tok) => safeEqual(presented, tok))) return json(res, 403, { error: "bad token" });
     const origin = req.headers.origin;
     // A browser always sends Origin on a cross-site or fetch POST; a request without it did not come from the page.
@@ -263,7 +263,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       handedOver.set(handoverKey(session.repo, session.workItemId, session.view), { submission, at: Date.now() });
       // what is already out of date is said at once (nothing is recorded either way); the rest waits for the dialog
       const { conflicts } = submissionToCommands(requireState(session.repo, session.workItemId), submission);
-      return json(res, 200, { handedOver: true, applied: 0, conflicts, note: "Nothing is recorded yet. Ask Claude to record these decisions: it calls praxis_review_apply, and the client's approval dialog shows exactly these decisions for you to approve." });
+      return json(res, 200, { handedOver: true, applied: 0, conflicts, note: "Nothing is recorded yet. Ask Claude to record these decisions: it calls flagridge_review_apply, and the client's approval dialog shows exactly these decisions for you to approve." });
     } catch (error) {
       return json(res, 400, { error: error instanceof Error ? error.message.slice(0, 300) : String(error) });
     }
@@ -298,13 +298,13 @@ export function stopReviewServer(): void {
 
 /** Opens a URL in the user's default browser without a shell. False when there is no way to do it here. */
 async function openInBrowser(url: string): Promise<boolean> {
-  if (!isShippedBundle() && process.env.PRAXIS_TEST_REVIEW_NO_BROWSER === "1") return false;
+  if (!isShippedBundle() && process.env.FLAGRIDGE_TEST_REVIEW_NO_BROWSER === "1") return false;
   const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer.exe" : "xdg-open";
   return new Promise((done) => {
     try {
       // The secret link goes into a short-lived file only the user can read and the browser opens that file, so it never appears in
       // the process list (a same-user process listing arguments would otherwise see it).
-      const dir = mkdtempSync(join(tmpdir(), "praxis-open-"));
+      const dir = mkdtempSync(join(tmpdir(), "flagridge-open-"));
       chmodSync(dir, 0o700);
       const page = join(dir, "open-review.html");
       writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Opening review</title><meta http-equiv="refresh" content="0;url=${url.replace(/"/g, "&quot;")}"><p>Opening the review... <a href="${url.replace(/"/g, "&quot;")}">continue</a></p>`, { mode: 0o600 });
@@ -344,7 +344,7 @@ export async function renderReviewTool(repo: string, input: { view: string; work
     // a page for this view is already open and its link still valid: do not open another browser tab on every call
     const live = [...sessions.values()].find((s) => s.repo === repo && s.workItemId === state.workItem.id && s.view === view && s.loadUntil > Date.now() && s.openedAt !== undefined);
     if (live && !input.reopen) {
-      return { view, workItemId: state.workItem.id, file, url: `http://127.0.0.1:${p}/r/${live.id}`, openedInBrowser: true, reused: true, fingerprint: live.shown?.fingerprint ?? null, baseState: live.shown?.baseState ?? null, progress: progressFor(state, view), how: "This review is already open in the user's browser (opened less than ten minutes ago); it shows the state at the time it was opened. The url in this result is NOT a working link (the working link is secret and only the tab Praxis opened has it): tell the user to use that tab, or call again with reopen true to open a fresh page, which is needed whenever the content changed or the tab was closed.", note: "The page is a view. The workflow state stays the source of truth; an agent cannot record the user's acceptance on their behalf." };
+      return { view, workItemId: state.workItem.id, file, url: `http://127.0.0.1:${p}/r/${live.id}`, openedInBrowser: true, reused: true, fingerprint: live.shown?.fingerprint ?? null, baseState: live.shown?.baseState ?? null, progress: progressFor(state, view), how: "This review is already open in the user's browser (opened less than ten minutes ago); it shows the state at the time it was opened. The url in this result is NOT a working link (the working link is secret and only the tab Flagridge opened has it): tell the user to use that tab, or call again with reopen true to open a fresh page, which is needed whenever the content changed or the tab was closed.", note: "The page is a view. The workflow state stays the source of truth; an agent cannot record the user's acceptance on their behalf." };
     }
     const id = randomBytes(8).toString("hex");
     const loadToken = randomBytes(24).toString("hex");
@@ -356,7 +356,7 @@ export async function renderReviewTool(repo: string, input: { view: string; work
     if (created && opened) created.openedAt = Date.now();
     // tests only: a shipped Runtime never writes the secret link anywhere (released alpha.48 to alpha.49.1 wrote it into the
     // repository when a repository's settings set this variable)
-    if (!opened && !isShippedBundle() && process.env.PRAXIS_TEST_REVIEW_NO_BROWSER === "1") writeFileSync(join(dir, `${view}.url`), secretUrl);
+    if (!opened && !isShippedBundle() && process.env.FLAGRIDGE_TEST_REVIEW_NO_BROWSER === "1") writeFileSync(join(dir, `${view}.url`), secretUrl);
     url = `http://127.0.0.1:${p}/r/${id}`;
   }
   return {
@@ -369,9 +369,9 @@ export async function renderReviewTool(repo: string, input: { view: string; work
     progress: progressFor(state, view),
     how: url
       ? opened
-        ? "The review page was opened in the user's browser. Tell them to review it and press Save, which sends the decisions to Praxis without recording them; then call praxis_review_apply with fromPage true: the client's approval dialog shows exactly those decisions, and they are recorded only if the user approves there. The address shown is not a usable link on its own. If they closed it, call this tool again."
-        : "The live page could not be opened on this machine. Give the user the offline copy (file): its Copy decisions button produces a decisions file, which praxis_review_apply records after the user approves exactly those decisions in the client's dialog."
-      : "Offline copy only. Its Copy/Download buttons produce a decisions file for praxis_review_apply.",
+        ? "The review page was opened in the user's browser. Tell them to review it and press Save, which sends the decisions to Flagridge without recording them; then call flagridge_review_apply with fromPage true: the client's approval dialog shows exactly those decisions, and they are recorded only if the user approves there. The address shown is not a usable link on its own. If they closed it, call this tool again."
+        : "The live page could not be opened on this machine. Give the user the offline copy (file): its Copy decisions button produces a decisions file, which flagridge_review_apply records after the user approves exactly those decisions in the client's dialog."
+      : "Offline copy only. Its Copy/Download buttons produce a decisions file for flagridge_review_apply.",
     note: "The page is a view. The workflow state stays the source of truth; an agent cannot record the user's acceptance on their behalf.",
   };
 }

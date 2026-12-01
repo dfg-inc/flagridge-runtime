@@ -13,7 +13,7 @@ import { createWorkflowHarness, HARNESS_NOTICE } from "./trusted-workflow-harnes
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-const home = mkdtempSync(join(tmpdir(), "praxis-story-accept-"));
+const home = mkdtempSync(join(tmpdir(), "flagridge-story-accept-"));
 const workflowRepo = join(home, "workflow");
 const repos = {
   api: join(home, "api"),
@@ -39,7 +39,7 @@ function git(repo, args) {
 
 function commitAll(repo, message) {
   git(repo, ["add", "-A"]);
-  git(repo, ["-c", "user.name=Praxis Acceptance", "-c", "user.email=acceptance@praxis.local", "commit", "-m", message]);
+  git(repo, ["-c", "user.name=Flagridge Acceptance", "-c", "user.email=acceptance@flagridge.local", "commit", "-m", message]);
 }
 
 const { callTool } = await import(pathToFileURL(join(root, "packages/mcp/dist/tools.js")).href);
@@ -62,10 +62,10 @@ function service(id, extra) {
 }
 
 try {
-  mkdirSync(join(workflowRepo, ".praxis", "quality"), { recursive: true });
+  mkdirSync(join(workflowRepo, ".flagridge", "quality"), { recursive: true });
   copyFileSync(
     join(root, "tools/fixtures/bulk-user-import/adapter.mjs"),
-    join(workflowRepo, ".praxis", "quality", "adapter.mjs"),
+    join(workflowRepo, ".flagridge", "quality", "adapter.mjs"),
   );
   for (const repo of Object.values(repos)) mkdirSync(join(repo, "src"), { recursive: true });
   writeFileSync(join(repos.api, "src", "bulk-import-api.mjs"), `export function previewCsv(csv, actor) {
@@ -233,7 +233,7 @@ test("existing suite is green", () => { assert.equal(1 + 1, 2); });
   );
 
   const refused = await callTool(
-    "praxis_workflow_apply",
+    "flagridge_workflow_apply",
     {
       repo: workflowRepo,
       command: JSON.stringify({ action: "prepare-fix", serviceId: "worker", authorized: false, existingBranch: "main" }),

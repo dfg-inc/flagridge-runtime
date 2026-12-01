@@ -1,7 +1,7 @@
 {
-  "name": "praxis-runtime",
+  "name": "flagridge-runtime",
   "version": "0.1.0-alpha.49.3",
-  "description": "Praxis Runtime MCP for Claude Code. Exposes praxis_* tools over stdio. Classic Claude Desktop continues to use claude-extensions/praxis-runtime.mcpb.",
+  "description": "Flagridge Runtime MCP for Claude Code. Exposes flagridge_* tools over stdio. Classic Claude Desktop continues to use claude-extensions/flagridge-runtime.mcpb.",
   "author": {
     "name": "dfuture-co"
   },

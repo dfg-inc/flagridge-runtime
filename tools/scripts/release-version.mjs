@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Praxis monorepo SemVer release CLI.
+ * Flagridge monorepo SemVer release CLI.
  *
  *   node tools/scripts/release-version.mjs <version>
  *   node tools/scripts/release-version.mjs <version> --dry-run
@@ -134,7 +134,7 @@ function ensureLockfileVersion(version, touched) {
 
 function printPlan(version, branch, prev, planned) {
   console.log(`
-=== Praxis release plan ===
+=== Flagridge release plan ===
 Mode:           ${dryRun ? "DRY-RUN" : "LIVE"}
 Branch:         ${branch}
 Previous:       ${prev}
@@ -145,7 +145,7 @@ ${planned.map((f) => `  - ${f}`).join("\n") || "  (none)"}
 
 Checks:
   1. SemVer + clean tree + branch + tag absence
-  2. sync package/manifest versions + internal @praxis/* deps → "*"
+  2. sync package/manifest versions + internal @flagridge/* deps → "*"
   3. npm run build
   4. npm run verify
   5. npm run smoke
@@ -300,10 +300,10 @@ function cmdRelease(version) {
   }
 
   const head = git(["rev-parse", "--short", "HEAD"]).stdout;
-  const tagCreate = git(["tag", "-a", tag, "-m", `Praxis v${version}`]);
+  const tagCreate = git(["tag", "-a", tag, "-m", `Flagridge v${version}`]);
   if (!tagCreate.ok) {
     fail(
-      `git tag failed after commit ${head}. Create manually:\n  git tag -a ${tag} -m "Praxis v${version}"`,
+      `git tag failed after commit ${head}. Create manually:\n  git tag -a ${tag} -m "Flagridge v${version}"`,
     );
   }
 

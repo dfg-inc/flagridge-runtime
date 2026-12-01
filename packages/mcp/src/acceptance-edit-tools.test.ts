@@ -7,11 +7,11 @@ import { loadWorkflow } from "./workflow-store.js";
 import type { McpEnvelope } from "./workflow-test-helpers.js";
 
 beforeAll(() => {
-  process.env.PRAXIS_TEST_APPROVALS = "1";
-  process.env.PRAXIS_TEST_REVIEW_NO_BROWSER = "1";
+  process.env.FLAGRIDGE_TEST_APPROVALS = "1";
+  process.env.FLAGRIDGE_TEST_REVIEW_NO_BROWSER = "1";
 });
 
-import type { ApprovalRequest, AskAnswer, UserApprovalChannel } from "@praxis/contracts";
+import type { ApprovalRequest, AskAnswer, UserApprovalChannel } from "@flagridge/contracts";
 
 /** The client's approval dialog: answers with what the (scripted) user chose and keeps what was shown. */
 function dialog(answer: AskAnswer) {
@@ -27,14 +27,14 @@ function dialog(answer: AskAnswer) {
 }
 const call = async (tool: string, repo: string, args: Record<string, unknown> = {}, channel?: UserApprovalChannel): Promise<McpEnvelope> =>
   (await callTool(tool, { repo, ...args }, { role: "ba", version: "test", ...(channel ? { approvalChannel: channel } : {}) })) as McpEnvelope;
-const preview = (repo: string, command: object, id: string) => call("praxis_workflow_preview", repo, { command: JSON.stringify(command), workItemId: id });
+const preview = (repo: string, command: object, id: string) => call("flagridge_workflow_preview", repo, { command: JSON.stringify(command), workItemId: id });
 const apply = (repo: string, command: object, id: string, previewFingerprint: string, channel?: UserApprovalChannel) =>
-  call("praxis_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint, workItemId: id }, channel);
+  call("flagridge_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint, workItemId: id }, channel);
 const approve = () => dialog({ answer: "approve" });
 async function record(repo: string, command: object, id?: string, channel?: UserApprovalChannel) {
-  const p = await call("praxis_workflow_preview", repo, { command: JSON.stringify(command), ...(id ? { workItemId: id } : {}) });
+  const p = await call("flagridge_workflow_preview", repo, { command: JSON.stringify(command), ...(id ? { workItemId: id } : {}) });
   expect(p.ok, JSON.stringify(p.errors ?? p)).toBe(true);
-  const a = await call("praxis_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...(id ? { workItemId: id } : {}) }, channel);
+  const a = await call("flagridge_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...(id ? { workItemId: id } : {}) }, channel);
   expect(a.ok, JSON.stringify(a.errors ?? a)).toBe(true);
   return a;
 }
@@ -46,7 +46,7 @@ const NEW5 = "Для работы фильтра и карточки заказ�
 const SIZES: Record<string, number> = { "REQ-ORD-001": 6, "REQ-ORD-002": 6, "REQ-ORD-003": 5, "REQ-ORD-004": 5, "REQ-ORD-005": 6, "REQ-ORD-006": 3 }; // 31 criteria
 
 async function lab() {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-acedit-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-acedit-"));
   const opened = await record(repo, { action: "open", projectId: "orders", title: "Order list", request: "Managers manage orders", mode: "guided" });
   const id = opened.data.workItemId as string;
   for (const [req, n] of Object.entries(SIZES)) {
@@ -56,26 +56,26 @@ async function lab() {
 }
 const state = (repo: string, id: string) => loadWorkflow(repo, id)!;
 const criteria = (repo: string, id: string) => state(repo, id).requirements.flatMap((r) => r.acceptanceCriteria);
-const itemFile = (repo: string, id: string) => join(repo, ".praxis", "workflow", "items", `${id}.json`);
+const itemFile = (repo: string, id: string) => join(repo, ".flagridge", "workflow", "items", `${id}.json`);
 
 /** A review page open in one browser tab: what it showed, and how its Save posts (then applied through the dialog). */
 async function openPage(repo: string, id: string) {
-  const res = await call("praxis_review_render", repo, { view: "requirements", workItemId: id });
+  const res = await call("flagridge_review_render", repo, { view: "requirements", workItemId: id });
   expect(res.ok, JSON.stringify(res.errors)).toBe(true);
   const data = res.data as { url: string; file: string };
   const secret = readFileSync(join(dirname(data.file), "requirements.url"), "utf8");
   const html = await (await fetch(secret)).text();
-  const page = JSON.parse(html.match(/<script type="application\/json" id="praxis-data">([\s\S]*?)<\/script>/)![1]);
+  const page = JSON.parse(html.match(/<script type="application\/json" id="flagridge-data">([\s\S]*?)<\/script>/)![1]);
   const shown = JSON.parse(JSON.stringify(state(repo, id).requirements));
   return {
     html,
     async save(requirements: Array<Record<string, unknown>>) {
-      const body = { contract: "praxis.review.submission", version: 1, reviewId: page.reviewId, view: "requirements", workItemId: id, baseFingerprint: page.baseFingerprint, baseStamp: page.baseStamp, requirements: { requirements, acceptAll: false } };
-      const sent = await fetch(`${data.url.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(secret).origin, "x-praxis-review-token": page.token }, body: JSON.stringify(body) });
+      const body = { contract: "flagridge.review.submission", version: 1, reviewId: page.reviewId, view: "requirements", workItemId: id, baseFingerprint: page.baseFingerprint, baseStamp: page.baseStamp, requirements: { requirements, acceptAll: false } };
+      const sent = await fetch(`${data.url.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(secret).origin, "x-flagridge-review-token": page.token }, body: JSON.stringify(body) });
       expect(sent.status).toBe(200);
       expect(await sent.json()).toMatchObject({ handedOver: true, applied: 0 }); // the page records nothing
       // the agent applies what the page handed over; the client's dialog shows those exact decisions
-      const applied = await call("praxis_review_apply", repo, { fromPage: true, workItemId: id, view: "requirements", confirmation: "YES" }, approve().channel);
+      const applied = await call("flagridge_review_apply", repo, { fromPage: true, workItemId: id, view: "requirements", confirmation: "YES" }, approve().channel);
       expect(applied.ok, JSON.stringify(applied.errors)).toBe(true);
       return applied.data as { applied?: number; conflicts?: Array<{ item: string; reason: string }> };
     },
@@ -110,7 +110,7 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
     expect(criteria(repo, id)).toHaveLength(31);
     await userMarks(repo, id, { [AC6]: REMARK, [AC5]: "Историю статусов не показываем" });
     const before = criteria(repo, id);
-    const seen = (await call("praxis_workflow_inspect", repo, { workItemId: id, view: "requirements" })).data as any;
+    const seen = (await call("flagridge_workflow_inspect", repo, { workItemId: id, view: "requirements" })).data as any;
     expect(seen.requirementReview.rejected.map((r: any) => r.criterionId).sort()).toEqual([AC6, AC5].sort());
 
     const p = await preview(repo, edit, id);
@@ -143,7 +143,7 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
     expect(untouched).toHaveLength(29);
     for (const c of untouched) expect(after.find((x) => x.id === c.id)).toEqual(c);
 
-    const view = (await call("praxis_workflow_inspect", repo, { workItemId: id, view: "requirements" })).data as any;
+    const view = (await call("flagridge_workflow_inspect", repo, { workItemId: id, view: "requirements" })).data as any;
     expect(view.requirementReview.pending.sort()).toEqual([AC6, AC5].sort());
     const html = await pageHtml(repo, id);
     expect(html).toContain("История изменений статуса в панели не выводится");
@@ -161,10 +161,10 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
     expect(noDialog.ok).toBe(false);
     expect(code(noDialog)).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     // forged approval in the command and in the arguments
-    const forged = await call("praxis_workflow_apply", repo, { command: JSON.stringify({ ...edit, userApproval: { decision: "approved" }, approval: { decision: "approved" }, via: "approved" }), confirmation: "YES", previewFingerprint: p.data.fingerprint, workItemId: id });
+    const forged = await call("flagridge_workflow_apply", repo, { command: JSON.stringify({ ...edit, userApproval: { decision: "approved" }, approval: { decision: "approved" }, via: "approved" }), confirmation: "YES", previewFingerprint: p.data.fingerprint, workItemId: id });
     expect(forged.ok).toBe(false);
     expect(code(forged)).toBe("APPROVAL_CLIENT_UI_REQUIRED");
-    const withArg = await call("praxis_workflow_apply", repo, { command: JSON.stringify(edit), confirmation: "YES", previewFingerprint: p.data.fingerprint, workItemId: id, approved: true, userApproval: "yes" });
+    const withArg = await call("flagridge_workflow_apply", repo, { command: JSON.stringify(edit), confirmation: "YES", previewFingerprint: p.data.fingerprint, workItemId: id, approved: true, userApproval: "yes" });
     expect(withArg.ok).toBe(false);
     expect(code(withArg)).toBe("INVALID_INPUT");
     // the user says no
@@ -186,7 +186,7 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
     expect(p.ok).toBe(true);
     expect(code(await apply(repo, reword, id, p.data.fingerprint))).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     // the old route does not bypass it
-    const around = await call("praxis_workflow_preview", repo, { workItemId: id, command: JSON.stringify({ action: "review-requirements", decisions: [{ requirementId: "REQ-ORD-001", acceptance: [{ id: accepted, statement: "agent's new wording" }] }] }) });
+    const around = await call("flagridge_workflow_preview", repo, { workItemId: id, command: JSON.stringify({ action: "review-requirements", decisions: [{ requirementId: "REQ-ORD-001", acceptance: [{ id: accepted, statement: "agent's new wording" }] }] }) });
     expect(around.ok).toBe(false);
     expect(code(around)).toBe("USER_DECISION_REQUIRED");
     expect(readFileSync(itemFile(repo, id), "utf8")).toBe(before);
@@ -201,14 +201,14 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
   it("trusted-client mode does not stand in for the user's approval of a rewording", async () => {
     const { repo, id } = await lab();
     const before = readFileSync(itemFile(repo, id), "utf8");
-    process.env.PRAXIS_APPROVAL_MODE = "trusted-client";
+    process.env.FLAGRIDGE_APPROVAL_MODE = "trusted-client";
     try {
       const p = await preview(repo, edit, id);
       const res = await apply(repo, edit, id, p.data.fingerprint);
       expect(res.ok).toBe(false);
       expect(code(res)).toBe("APPROVAL_CLIENT_UI_REQUIRED");
     } finally {
-      delete process.env.PRAXIS_APPROVAL_MODE;
+      delete process.env.FLAGRIDGE_APPROVAL_MODE;
     }
     expect(readFileSync(itemFile(repo, id), "utf8")).toBe(before);
   });
@@ -261,12 +261,12 @@ describe("one acceptance criterion changes by its id: preview, the user's approv
     expect(criteria(repo, id).find((c) => c.id === AC6)!.statement).toBe("someone else's wording");
   });
 
-  it("praxis_workflow_commands lists revise-acceptance with an example and says which command to use", async () => {
+  it("flagridge_workflow_commands lists revise-acceptance with an example and says which command to use", async () => {
     const { repo } = await lab();
-    const res = await call("praxis_workflow_commands", repo, { action: "revise-acceptance" });
+    const res = await call("flagridge_workflow_commands", repo, { action: "revise-acceptance" });
     expect(res.ok, JSON.stringify(res.errors)).toBe(true);
     expect(JSON.stringify(res.data)).toContain("edits");
-    expect(JSON.stringify((await call("praxis_workflow_commands", repo, {})).data)).toContain("stable id");
+    expect(JSON.stringify((await call("flagridge_workflow_commands", repo, {})).data)).toContain("stable id");
   });
 });
 
@@ -277,8 +277,8 @@ describe("tool arguments are checked: a misspelt field is an error, never a sile
     const before = readFileSync(itemFile(repo, id), "utf8");
     const command = JSON.stringify({ action: "add-requirement", id: "REQ-ORD-009", statement: "S", acceptanceCriteria: ["a"] });
     for (const typo of ["workitemId", "work_item_id", "workItem"]) {
-      for (const tool of ["praxis_workflow_preview", "praxis_workflow_apply", "praxis_workflow_inspect", "praxis_workflow_status"]) {
-        const args: Record<string, unknown> = tool === "praxis_workflow_preview" ? { command } : tool === "praxis_workflow_apply" ? { command, confirmation: "YES", previewFingerprint: "x" } : { view: "overview" };
+      for (const tool of ["flagridge_workflow_preview", "flagridge_workflow_apply", "flagridge_workflow_inspect", "flagridge_workflow_status"]) {
+        const args: Record<string, unknown> = tool === "flagridge_workflow_preview" ? { command } : tool === "flagridge_workflow_apply" ? { command, confirmation: "YES", previewFingerprint: "x" } : { view: "overview" };
         const res = await call(tool, repo, { ...args, [typo]: id });
         expect(res.ok, `${tool} ${typo}`).toBe(false);
         expect(code(res)).toBe("INVALID_INPUT");
@@ -287,13 +287,13 @@ describe("tool arguments are checked: a misspelt field is an error, never a sile
       }
     }
     expect(readFileSync(itemFile(repo, id), "utf8")).toBe(before);
-    expect(JSON.stringify(await call("praxis_workflow_inspect", repo, { view: "overview", workitemId: id }))).toContain('did you mean \\"workItemId\\"');
+    expect(JSON.stringify(await call("flagridge_workflow_inspect", repo, { view: "overview", workitemId: id }))).toContain('did you mean \\"workItemId\\"');
     // a wrong value is still the existing, clear error
-    const wrong = await call("praxis_workflow_inspect", repo, { view: "overview", workItemId: "WI-NOPE-001" });
+    const wrong = await call("flagridge_workflow_inspect", repo, { view: "overview", workItemId: "WI-NOPE-001" });
     expect(wrong.ok).toBe(false);
     expect(code(wrong)).toMatch(/WORK_ITEM_NOT_FOUND|INSPECT_/);
     // the right spelling works
-    expect((await call("praxis_workflow_inspect", repo, { view: "overview", workItemId: id })).ok).toBe(true);
+    expect((await call("flagridge_workflow_inspect", repo, { view: "overview", workItemId: id })).ok).toBe(true);
   });
 });
 

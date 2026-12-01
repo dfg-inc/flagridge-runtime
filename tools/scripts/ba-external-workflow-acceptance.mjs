@@ -2,8 +2,8 @@
 /**
  * External-package BA workflow acceptance (product defect regression).
  *
- * Packs the staged @praxis/ba artifact, installs the .tgz into a temp repo
- * OUTSIDE the Praxis npm workspace graph, then exercises:
+ * Packs the staged @flagridge/ba artifact, installs the .tgz into a temp repo
+ * OUTSIDE the Flagridge npm workspace graph, then exercises:
  *   scaffold → CR → FR → draft→batched → WP prepare/approve → machine validate
  *
  * Asserts: no duplicate frontmatter, Scope links resolve, NFR traceability,
@@ -55,7 +55,7 @@ function run(cmd, cwd, opts = {}) {
 function ba(cli, args, cwd) {
   const r = run(`node "${cli}" ${args.join(" ")}`, cwd);
   if (!r.ok) {
-    fail(`praxis-ba ${args.join(" ")} failed:\n${r.stdout}\n${r.stderr}`);
+    fail(`flagridge-ba ${args.join(" ")} failed:\n${r.stdout}\n${r.stderr}`);
   }
   return r;
 }
@@ -90,7 +90,7 @@ function assert(cond, msg) {
   if (!cond) fail(msg);
 }
 
-if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
+if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
   console.log("building plugin artifacts…");
   buildAllPluginArtifacts(mirror);
 }
@@ -107,7 +107,7 @@ const meta = run(
 );
 assert(meta.ok, `plugins:validate on release artifacts failed:\n${meta.stdout}\n${meta.stderr}`);
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-ba-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-ba-pack-"));
 const tgzPaths = [];
 for (const id of PLUGIN_IDS) {
   const dest = join(packBase, id);
@@ -120,22 +120,22 @@ for (const id of PLUGIN_IDS) {
   console.log(`packed ${id}: ${tgz}`);
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-ba-ext-"));
-write(join(consumer, "package.json"), JSON.stringify({ name: "praxis-ba-ext-accept", private: true }, null, 2));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-ba-ext-"));
+write(join(consumer, "package.json"), JSON.stringify({ name: "flagridge-ba-ext-accept", private: true }, null, 2));
 const install = run(`npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`, consumer);
 assert(install.ok, `npm install failed:\n${install.stderr}`);
 
-const installed = join(consumer, "node_modules/@praxis/ba");
+const installed = join(consumer, "node_modules/@flagridge/ba");
 assert(existsSync(installed), `missing ${installed}`);
 assert(
-  existsSync(join(consumer, "node_modules/@praxis/architect")),
-  "missing @praxis/architect (needed for node_modules traversal regression)",
+  existsSync(join(consumer, "node_modules/@flagridge/architect")),
+  "missing @flagridge/architect (needed for node_modules traversal regression)",
 );
 const real = run(`node -e "console.log(require('fs').realpathSync(${JSON.stringify(installed)}))"`, consumer);
 assert(!real.stdout.includes(join(root, "plugins")), `install resolves into monorepo plugins/: ${real.stdout.trim()}`);
 
-const cli = join(installed, "bin/praxis-ba.cjs");
-assert(existsSync(cli), "installed bin/praxis-ba.cjs missing");
+const cli = join(installed, "bin/flagridge-ba.cjs");
+assert(existsSync(cli), "installed bin/flagridge-ba.cjs missing");
 
 const project = join(consumer, "ext-project");
 const canon = join(project, "canon");

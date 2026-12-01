@@ -224,15 +224,15 @@ A work package.
   );
 }
 
-if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
+if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
   console.log("building plugin artifacts…");
   buildAllPluginArtifacts(mirror);
 }
-if (!existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
-  fail("packed BA missing bin/praxis-ba.cjs");
+if (!existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
+  fail("packed BA missing bin/flagridge-ba.cjs");
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-ba-outcomes-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-ba-outcomes-pack-"));
 const dest = join(packBase, "ba");
 cpSync(join(mirror, "plugins/ba"), dest, { recursive: true });
 const pack = run("npm pack", dest);
@@ -240,14 +240,14 @@ if (!pack.ok) fail(`npm pack ba: ${pack.stderr}`);
 const tgz = readdirSync(dest).find((f) => f.endsWith(".tgz"));
 if (!tgz) fail("no ba tgz");
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-ba-outcomes-"));
-write(join(consumer, "package.json"), JSON.stringify({ name: "praxis-ba-outcomes", private: true }));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-ba-outcomes-"));
+write(join(consumer, "package.json"), JSON.stringify({ name: "flagridge-ba-outcomes", private: true }));
 const install = run(`npm install "${join(dest, tgz)}"`, consumer);
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const cli = join(consumer, "node_modules/@praxis/ba/bin/praxis-ba.cjs");
-const onePager = join(consumer, "node_modules/@praxis/ba/tools/one-pager.mjs");
-if (!existsSync(cli)) fail("installed praxis-ba.cjs missing");
+const cli = join(consumer, "node_modules/@flagridge/ba/bin/flagridge-ba.cjs");
+const onePager = join(consumer, "node_modules/@flagridge/ba/tools/one-pager.mjs");
+if (!existsSync(cli)) fail("installed flagridge-ba.cjs missing");
 if (!existsSync(onePager)) fail("packed tools/one-pager.mjs missing");
 
 const proven = [];

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
-import { repositoryCodeEnv } from "@praxis/contracts";
+import { repositoryCodeEnv } from "@flagridge/contracts";
 
 export type Finding = {
   id: string;
@@ -68,7 +68,7 @@ const SKIP_DIRS = new Set([
   "dist",
   "build",
   "coverage",
-  ".praxis-quality",
+  ".flagridge-quality",
 ]);
 
 /** Colocated / conventional test file names. */

@@ -47,24 +47,24 @@ const {
 const { fetchImpl } = createCanonicalMock();
 const seeded = await seedCanonicalJira(fetchImpl);
 const httpd = await startMockJiraHttp(fetchImpl);
-const repo = mkdtempSync(join(tmpdir(), "praxis-accept-preview-runtime-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-preview-runtime-"));
 writeCanonicalRepo(repo);
 
 const { mcpbPath } = await ensurePackedExtension(root, version);
-const outside = mkdtempSync(join(tmpdir(), "praxis-preview-mcpb-"));
-const unpack = join(outside, "praxis-runtime");
+const outside = mkdtempSync(join(tmpdir(), "flagridge-preview-mcpb-"));
+const unpack = join(outside, "flagridge-runtime");
 mkdirSync(unpack, { recursive: true });
 const extracted = extractMcpbRuntime(mcpbPath, unpack);
 if (!existsSync(extracted.runtime)) fail(`runtime missing ${extracted.runtime}`);
 
 const env = {
   ...hostedCleanEnv(extracted.dest),
-  PRAXIS_JIRA_MODE: "cloud",
-  PRAXIS_JIRA_BASE_URL: httpd.baseUrl,
-  PRAXIS_JIRA_EMAIL: "test@example.com",
-  PRAXIS_JIRA_PROJECT_KEY: "PRX",
-  PRAXIS_JIRA_TOKEN: "tok",
-  PRAXIS_SKIP_DOTENV: "1",
+  FLAGRIDGE_JIRA_MODE: "cloud",
+  FLAGRIDGE_JIRA_BASE_URL: httpd.baseUrl,
+  FLAGRIDGE_JIRA_EMAIL: "test@example.com",
+  FLAGRIDGE_JIRA_PROJECT_KEY: "PRX",
+  FLAGRIDGE_JIRA_TOKEN: "tok",
+  FLAGRIDGE_SKIP_DOTENV: "1",
 };
 
 let session;
@@ -92,15 +92,15 @@ try {
   const baStarted = Date.now();
   const baRaw = await Promise.race([
     session.client.callTool({
-      name: "praxis_ba_preview",
+      name: "flagridge_ba_preview",
       arguments: { epic: seeded.epicKey, repo },
     }),
-    timeout(HOST_LIKE_TIMEOUT_MS, "praxis_ba_preview"),
+    timeout(HOST_LIKE_TIMEOUT_MS, "flagridge_ba_preview"),
   ]);
   const baEnvelope = parseDoctorEnvelope(baRaw);
   const baMs = Date.now() - baStarted;
-  if (!baEnvelope?.ok) fail(`praxis_ba_preview failed: ${JSON.stringify(baEnvelope)}`);
-  if (baMs > HOST_LIKE_TIMEOUT_MS) fail(`praxis_ba_preview ${baMs}ms`);
+  if (!baEnvelope?.ok) fail(`flagridge_ba_preview failed: ${JSON.stringify(baEnvelope)}`);
+  if (baMs > HOST_LIKE_TIMEOUT_MS) fail(`flagridge_ba_preview ${baMs}ms`);
   report.ba = {
     ok: true,
     durationMs: baEnvelope.data?.durationMs ?? baMs,
@@ -112,15 +112,15 @@ try {
   const archStarted = Date.now();
   const archRaw = await Promise.race([
     session.client.callTool({
-      name: "praxis_architect_preview",
+      name: "flagridge_architect_preview",
       arguments: { epic: seeded.epicKey, repo, workPackageId: "WP-20260914-002" },
     }),
-    timeout(HOST_LIKE_TIMEOUT_MS, "praxis_architect_preview"),
+    timeout(HOST_LIKE_TIMEOUT_MS, "flagridge_architect_preview"),
   ]);
   const archEnvelope = parseDoctorEnvelope(archRaw);
   const archMs = Date.now() - archStarted;
-  if (!archEnvelope?.ok) fail(`praxis_architect_preview failed: ${JSON.stringify(archEnvelope)}`);
-  if (archMs > HOST_LIKE_TIMEOUT_MS) fail(`praxis_architect_preview ${archMs}ms`);
+  if (!archEnvelope?.ok) fail(`flagridge_architect_preview failed: ${JSON.stringify(archEnvelope)}`);
+  if (archMs > HOST_LIKE_TIMEOUT_MS) fail(`flagridge_architect_preview ${archMs}ms`);
   const plan = archEnvelope.data?.plan ?? [];
   report.architect = {
     ok: true,
@@ -142,16 +142,16 @@ try {
     timeoutMs: MCP_STARTUP_BUDGET_MS,
   });
   const doctor = await session.client.callTool({
-    name: "praxis_doctor",
+    name: "flagridge_doctor",
     arguments: { repo },
   });
   const doctorEnv = parseDoctorEnvelope(doctor);
   if (!doctorEnv?.ok) fail("next tool call after preview restart failed");
   report.cancellation = {
-    nextToolCall: "praxis_doctor",
+    nextToolCall: "flagridge_doctor",
     ok: true,
     hostWarning: "HOST_WARNING_NON_BLOCKING",
-    roots: "not advertised by Praxis Runtime",
+    roots: "not advertised by Flagridge Runtime",
   };
   report.ok = true;
   console.log(JSON.stringify(report, null, 2));

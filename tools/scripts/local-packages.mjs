@@ -15,21 +15,21 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 export const SHARED_WORKSPACES = [
-  "@praxis/contracts",
-  "@praxis/project-config",
-  "@praxis/knowledge",
-  "@praxis/plugin-sdk",
-  "@praxis/cli",
+  "@flagridge/contracts",
+  "@flagridge/project-config",
+  "@flagridge/knowledge",
+  "@flagridge/plugin-sdk",
+  "@flagridge/cli",
 ];
-// @praxis/mcp is internal to hosted Claude plugin bundling and is not independently packed.
+// @flagridge/mcp is internal to hosted Claude plugin bundling and is not independently packed.
 
 export const PLUGIN_WORKSPACES = [
-  "@praxis/ba",
-  "@praxis/architect",
-  "@praxis/developer",
-  "@praxis/jira",
-  "@praxis/vcs",
-  "@praxis/quality",
+  "@flagridge/ba",
+  "@flagridge/architect",
+  "@flagridge/developer",
+  "@flagridge/jira",
+  "@flagridge/vcs",
+  "@flagridge/quality",
 ];
 
 export const ALL_WORKSPACES = [...SHARED_WORKSPACES, ...PLUGIN_WORKSPACES];
@@ -102,7 +102,7 @@ export function installTest({ root, version, testRepo }) {
   if (missing.length) fail(`incomplete pack; missing ${missing.join(", ")}`);
 
   mkdirSync(testRepo, { recursive: true });
-  const tgzDir = join(testRepo, ".praxis-local-tgz");
+  const tgzDir = join(testRepo, ".flagridge-local-tgz");
   mkdirSync(tgzDir, { recursive: true });
   for (const name of expected) {
     copyFileSync(join(dest, name), join(tgzDir, name));
@@ -111,17 +111,17 @@ export function installTest({ root, version, testRepo }) {
   const pkgPath = join(testRepo, "package.json");
   const pkg = existsSync(pkgPath)
     ? JSON.parse(readFileSync(pkgPath, "utf8"))
-    : { name: "praxis-external-consumer", private: true, type: "module" };
-  const next = mergeFileDeps(pkg, ".praxis-local-tgz", version);
+    : { name: "flagridge-external-consumer", private: true, type: "module" };
+  const next = mergeFileDeps(pkg, ".flagridge-local-tgz", version);
   writeFileSync(pkgPath, `${JSON.stringify(next, null, 2)}\n`);
   writeFileSync(
     join(testRepo, ".npmrc"),
-    "@praxis:registry=https://npm.praxis.invalid\n",
+    "@flagridge:registry=https://npm.flagridge.invalid\n",
   );
 
   const env = { ...process.env };
-  delete env.PRAXIS_JIRA_TOKEN;
-  delete env.PRAXIS_JIRA_EMAIL;
+  delete env.FLAGRIDGE_JIRA_TOKEN;
+  delete env.FLAGRIDGE_JIRA_EMAIL;
   run("npm install --no-fund --no-audit", testRepo, env);
   return validateInstall(testRepo, version);
 }
@@ -146,7 +146,7 @@ export function validateInstall(testRepo, version) {
     const pluginJson = join(
       testRepo,
       "node_modules",
-      "@praxis",
+      "@flagridge",
       id,
       ".claude-plugin",
       "plugin.json",
@@ -154,18 +154,18 @@ export function validateInstall(testRepo, version) {
     if (!existsSync(pluginJson)) fail(`missing ${pluginJson}`);
     JSON.parse(readFileSync(pluginJson, "utf8"));
   }
-  const jiraMain = join(testRepo, "node_modules/@praxis/jira/dist/index.js");
+  const jiraMain = join(testRepo, "node_modules/@flagridge/jira/dist/index.js");
   if (!existsSync(jiraMain)) fail(`missing Jira entry ${jiraMain}`);
-  const qualityPkg = join(testRepo, "node_modules/@praxis/quality/package.json");
+  const qualityPkg = join(testRepo, "node_modules/@flagridge/quality/package.json");
   if (!existsSync(qualityPkg)) fail(`missing ${qualityPkg}`);
   const smoke = spawnSync(
-    `node --input-type=module -e "import '@praxis/contracts'; import '@praxis/jira'; import '@praxis/plugin-sdk'; import '@praxis/cli'; console.log('imports-ok')"`,
+    `node --input-type=module -e "import '@flagridge/contracts'; import '@flagridge/jira'; import '@flagridge/plugin-sdk'; import '@flagridge/cli'; console.log('imports-ok')"`,
     { cwd: testRepo, shell: true, encoding: "utf8" },
   );
   if ((smoke.status ?? 1) !== 0) {
     fail(`import smoke failed\n${smoke.stderr || smoke.stdout}`);
   }
-  const cliBin = join(testRepo, "node_modules/@praxis/cli/dist/main.js");
+  const cliBin = join(testRepo, "node_modules/@flagridge/cli/dist/main.js");
   if (!existsSync(cliBin)) fail(`missing CLI entry ${cliBin}`);
   console.log(`install-test PASS version=${version} repo=${testRepo}`);
   return { ok: true, version, testRepo };

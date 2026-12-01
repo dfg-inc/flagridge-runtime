@@ -102,11 +102,11 @@ const STATUS = {
 
 const EVIDENCE = {
   "0": "docs/REPOSITORY_INVENTORY.md + npm run verify",
-  "1": "npm test -w @praxis/ba; accept:ba-diagnostics; accept:ba-outcomes",
+  "1": "npm test -w @flagridge/ba; accept:ba-diagnostics; accept:ba-outcomes",
   "1.21": "npm run accept:standalone-repositories",
   "2": "npm run accept:knowledge-external",
   "3": "npm run accept:jira-workflow (deterministic; live Jira pending)",
-  "4": "npm run accept:architecture-governance; npm test -w @praxis/architect",
+  "4": "npm run accept:architecture-governance; npm test -w @flagridge/architect",
   "5": "npm run accept:developer-governance",
   "5.3": "developer-governance notes tests + web provider pending",
   "5.15": "local MR prepare + mr-preview-remote dry-run",
@@ -125,32 +125,32 @@ const EVIDENCE = {
 
 const BLOCKERS = {
   "1.21": {
-    reason: "remote GitLab/GitHub praxis-ba repository not created",
-    requiredAction: "Create empty praxis-ba remote with permission, then npm run publish:standalone-remote -- --component ba --dry-run && push",
+    reason: "remote GitLab/GitHub flagridge-ba repository not created",
+    requiredAction: "Create empty flagridge-ba remote with permission, then npm run publish:standalone-remote -- --component ba --dry-run && push",
   },
   "1.21.1": {
     reason: "same as 1.21 — packaged runtime is local; remote install URL pending",
-    requiredAction: "Publish praxis-ba remote and point catalog at it",
+    requiredAction: "Publish flagridge-ba remote and point catalog at it",
   },
   "3": {
     reason: "live Jira Server credentials / sandbox project not provided",
-    requiredAction: "Set PRAXIS_JIRA_* in .env.praxis.local, then make jira-smoke and make jira-workflow-preview EPIC=<key>",
+    requiredAction: "Set FLAGRIDGE_JIRA_* in .env.flagridge.local, then make jira-smoke and make jira-workflow-preview EPIC=<key>",
   },
   "5.3": {
     reason: "live web search provider not configured",
-    requiredAction: "Set PRAXIS_WEB_SEARCH_PROVIDER + PRAXIS_ALLOW_LIVE_WEB=1 and pass an explicit source URL (no fabricated hits)",
+    requiredAction: "Set FLAGRIDGE_WEB_SEARCH_PROVIDER + FLAGRIDGE_ALLOW_LIVE_WEB=1 and pass an explicit source URL (no fabricated hits)",
   },
   "5.15": {
     reason: "live GitLab/GitHub MR write not permitted",
-    requiredAction: "Provide PRAXIS_GIT_TOKEN and explicit permission, then drop dry-run",
+    requiredAction: "Provide FLAGRIDGE_GIT_TOKEN and explicit permission, then drop dry-run",
   },
   "5.16": {
-    reason: "remote praxis-developer repository not created",
-    requiredAction: "Create empty praxis-developer remote with permission, then export+push",
+    reason: "remote flagridge-developer repository not created",
+    requiredAction: "Create empty flagridge-developer remote with permission, then export+push",
   },
   "5.16.1": {
     reason: "same as 5.16",
-    requiredAction: "Publish praxis-developer remote and point catalog at it",
+    requiredAction: "Publish flagridge-developer remote and point catalog at it",
   },
   "6.1": {
     reason: "Docker daemon may be unavailable in this environment",
@@ -190,7 +190,7 @@ const BLOCKERS = {
   },
   "8.3": {
     reason: "first BA user on a live request stream",
-    requiredAction: "One analyst week capturing CRs only in praxis-ba",
+    requiredAction: "One analyst week capturing CRs only in flagridge-ba",
   },
   "8.5": {
     reason: "public release announcement channel URL",

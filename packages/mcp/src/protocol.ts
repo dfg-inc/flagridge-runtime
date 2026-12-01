@@ -1,5 +1,5 @@
-/** Official MCP TypeScript SDK v2 protocol surface used by Praxis stdio. */
-export const PRAXIS_MCP_SDK = {
+/** Official MCP TypeScript SDK v2 protocol surface used by Flagridge stdio. */
+export const FLAGRIDGE_MCP_SDK = {
   package: "@modelcontextprotocol/server",
   version: "2.0.0",
   clientPackage: "@modelcontextprotocol/client",
@@ -17,5 +17,5 @@ export const PRAXIS_MCP_SDK = {
 } as const;
 
 export function bundleVersion(): string {
-  return process.env.PRAXIS_BUNDLE_VERSION || "0.0.0";
+  return process.env.FLAGRIDGE_BUNDLE_VERSION || "0.0.0";
 }

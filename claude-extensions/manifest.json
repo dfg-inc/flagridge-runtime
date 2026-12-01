@@ -1,8 +1,8 @@
 {
-  "contract": "praxis.claude-extensions.manifest",
+  "contract": "flagridge.claude-extensions.manifest",
   "version": "0.1.0-alpha.49.3",
-  "file": "praxis-runtime.mcpb",
-  "sha256": "50115175b15d87908e3cb0e5487b0fad16e00ca99697642019608f2fd1293778",
-  "bytes": 1200752,
+  "file": "flagridge-runtime.mcpb",
+  "sha256": "a77f31a2a9b5f67fd820defee7dc85aa77709c8182ff1ae53e6dbe0f1817afe6",
+  "bytes": 1201106,
   "manifest_version": "0.4"
 }

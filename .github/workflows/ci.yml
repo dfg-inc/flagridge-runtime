@@ -1,4 +1,4 @@
-name: Praxis Runtime CI
+name: Flagridge Runtime CI
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
       - name: Chromium for the browser driver tests (version pinned by playwright-core)
         run: |
           npx playwright-core install --with-deps chromium
-          echo "PRAXIS_BROWSER_EXECUTABLE=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+          echo "FLAGRIDGE_BROWSER_EXECUTABLE=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
           # The driver keeps Chromium's sandbox on. Ubuntu 24.04 restricts unprivileged user namespaces by default, which the sandbox needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run test
@@ -99,7 +99,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import hashlib, json, pathlib
-          paths = list(pathlib.Path("dist/claude-extensions").rglob("praxis-runtime.mcpb"))
+          paths = list(pathlib.Path("dist/claude-extensions").rglob("flagridge-runtime.mcpb"))
           assert paths, "MCPB missing"
           rows = [{"file": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "bytes": p.stat().st_size} for p in paths]
           pathlib.Path("dist/mcpb-checksums.json").write_text(json.dumps(rows, indent=2) + "\n")
@@ -107,7 +107,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: praxis-runtime-mcpb
+          name: flagridge-runtime-mcpb
           path: |
             dist/claude-extensions/
             dist/mcpb-checksums.json

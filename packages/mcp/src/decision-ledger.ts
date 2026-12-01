@@ -14,21 +14,21 @@ import {
   type UserApproval,
   repositoryIdentity,
   securityStateHome,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 
 /**
- * The decision ledger: where an acceptance becomes something Praxis can stand behind (acceptance-integrity.ts in core).
+ * The decision ledger: where an acceptance becomes something Flagridge can stand behind (acceptance-integrity.ts in core).
  *
- *   <home from the OS account database>/.praxis/ledger/<repository key>/<work item id>.jsonl
+ *   <home from the OS account database>/.flagridge/ledger/<repository key>/<work item id>.jsonl
  *
  * One JSON line per decision about one subject (accept / reject / revoke / supersede), hash-chained (`prev` = sha256 of the
  * previous line), appended only by the Runtime's workflow store, under the workflow lock and before the work item file is
  * written, and only for an approval the client's dialog gave in that same call. The Work Item file in the repository keeps
  * the record's actionId next to the acceptance it claims; the file alone proves nothing.
  *
- * Location. The home directory comes from os.userInfo() (the account database), never HOME or PRAXIS_STATE_HOME: a
+ * Location. The home directory comes from os.userInfo() (the account database), never HOME or FLAGRIDGE_STATE_HOME: a
  * repository's .mcp.json or .claude/settings.json can set the server's environment (T-repo). The test override
- * (PRAXIS_STATE_HOME/ledger) is honoured only outside a production bundle, where PRAXIS_BUNDLE_KIND is a constant. A ledger
+ * (FLAGRIDGE_STATE_HOME/ledger) is honoured only outside a production bundle, where FLAGRIDGE_BUNDLE_KIND is a constant. A ledger
  * that would resolve inside the repository is refused (DECISION_LEDGER_UNAVAILABLE): the repository can never hold its
  * own evidence.
  *
@@ -41,7 +41,7 @@ import {
  * What this stops, by tier (BRIEF): T-repo and T-sandboxed-agent cannot write here (outside the repository and the
  * workspace), so they cannot make an acceptance "accepted". T-same-user can: it writes this directory like any other file
  * of the account (the hash chain only detects careless edits) and can answer the client's dialog (R1). Nothing local stops
- * T-same-user; "accepted" never means more than "recorded by Praxis on this computer after the client's dialog answered".
+ * T-same-user; "accepted" never means more than "recorded by Flagridge on this computer after the client's dialog answered".
  */
 
 const WORK_ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -54,7 +54,7 @@ const sha256 = (text: string) => createHash("sha256").update(text, "utf8").diges
 
 /** Where every repository's ledgers live: beside the decision journal, in the security state home (user-approval.ts). */
 export function ledgerRoot(): string {
-  // securityStateHome honours PRAXIS_STATE_HOME only outside a production bundle, where PRAXIS_BUNDLE_KIND is a constant
+  // securityStateHome honours FLAGRIDGE_STATE_HOME only outside a production bundle, where FLAGRIDGE_BUNDLE_KIND is a constant
   return join(securityStateHome(), "ledger");
 }
 
@@ -111,7 +111,7 @@ function locate(repo: string, workItemId: string): Located {
   return { dir, file: join(dir, `${workItemId}.jsonl`), key };
 }
 
-/** Owned by this account and not writable by group or others; anything else is not a ledger Praxis wrote. */
+/** Owned by this account and not writable by group or others; anything else is not a ledger Flagridge wrote. */
 function assertPrivate(path: string): void {
   const st = statSync(path);
   const uid = typeof process.getuid === "function" ? process.getuid() : undefined;

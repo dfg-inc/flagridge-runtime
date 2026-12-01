@@ -52,7 +52,7 @@ export async function verifyClaudeExtension(version, dir = distClaudeExtensionsD
   if (report.file !== EXTENSION_FILE) fail(`unexpected file ${report.file}`);
   const sha = sha256File(mcpbPath);
   if (report.sha256 && report.sha256 !== sha) fail("MCPB sha256 mismatch vs manifest");
-  const tmp = mkdtempSync(join(tmpdir(), "praxis-mcpb-verify-"));
+  const tmp = mkdtempSync(join(tmpdir(), "flagridge-mcpb-verify-"));
   try {
     const extracted = extractMcpbRuntime(mcpbPath, join(tmp, "unpack"));
     if (!existsSync(extracted.quality)) fail("MCPB missing bundled Quality service");
@@ -95,10 +95,10 @@ export async function verifyClaudeExtension(version, dir = distClaudeExtensionsD
       if (session.era !== "modern") fail(`expected modern era, got ${session.era}`);
       const { tools, envelope } = await listAndDoctor(session, extracted.dest);
       const names = tools.map((t) => t.name);
-      if (!names.includes("praxis_doctor")) fail("runtime tools/list missing praxis_doctor");
-      if (!names.includes("praxis_architect_status")) fail("runtime missing praxis_architect_status");
-      if (!names.includes("praxis_ba_preview")) fail("runtime missing praxis_ba_preview");
-      if (!envelope?.ok) fail("praxis_doctor failed");
+      if (!names.includes("flagridge_doctor")) fail("runtime tools/list missing flagridge_doctor");
+      if (!names.includes("flagridge_architect_status")) fail("runtime missing flagridge_architect_status");
+      if (!names.includes("flagridge_ba_preview")) fail("runtime missing flagridge_ba_preview");
+      if (!envelope?.ok) fail("flagridge_doctor failed");
       const combined = `${JSON.stringify(envelope)}\n${session.stderr()}`;
       if (combined.includes("SECRET_FIXTURE_VALUE")) fail("doctor leaked fixture token");
       return {

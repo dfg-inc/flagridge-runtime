@@ -8,10 +8,10 @@ import {
 } from "./hosted-plugin-policy.mjs";
 
 describe("hosted plugin policy", () => {
-  it("rejects plugin-with-bin/bin/praxis", () => {
+  it("rejects plugin-with-bin/bin/flagridge", () => {
     const buf = writeZip([
       { name: ".claude-plugin/plugin.json", data: Buffer.from('{"name":"fixture"}\n') },
-      { name: "bin/praxis", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
+      { name: "bin/flagridge", data: Buffer.from("#!/bin/sh\n"), mode: 0o755 },
     ]);
     const { issues } = inspectHostedZipBuffer(buf);
     expect(issues.some((i) => i.includes(HOSTED_BIN_FORBIDDEN))).toBe(true);
@@ -23,17 +23,17 @@ describe("hosted plugin policy", () => {
         name: ".claude-plugin/plugin.json",
         data: Buffer.from(
           JSON.stringify({
-            name: "praxis-architect",
+            name: "flagridge-architect",
             version: "0.1.0-alpha.31",
             description: "Architect",
             author: { name: "dfuture-co" },
             license: "Apache-2.0",
-            keywords: ["praxis"],
+            keywords: ["flagridge"],
           }),
         ),
       },
       { name: "skills/architecture-status/SKILL.md", data: Buffer.from("# Architecture Status\n") },
-      { name: "README.md", data: Buffer.from("# Praxis Architect\n") },
+      { name: "README.md", data: Buffer.from("# Flagridge Architect\n") },
       { name: "VERSION", data: Buffer.from("0.1.0-alpha.31\n") },
     ]);
     const { issues } = inspectHostedZipBuffer(buf);
@@ -42,13 +42,13 @@ describe("hosted plugin policy", () => {
     expect(
       validateStandalonePluginJson(
         {
-          name: "praxis-architect",
+          name: "flagridge-architect",
           version: "0.1.0-alpha.31",
           description: "Architect",
           license: "Apache-2.0",
         },
         "0.1.0-alpha.31",
-        "praxis-architect",
+        "flagridge-architect",
       ),
     ).toEqual([]);
   });
@@ -57,16 +57,16 @@ describe("hosted plugin policy", () => {
     const buf = writeZip([
       { name: ".claude-plugin/plugin.json", data: Buffer.from("{}") },
       { name: ".mcp.json", data: Buffer.from("{}") },
-      { name: "runtime/praxis-mcp.cjs", data: Buffer.from("module.exports={}\n") },
+      { name: "runtime/flagridge-mcp.cjs", data: Buffer.from("module.exports={}\n") },
     ]);
     const { issues } = inspectHostedZipBuffer(buf);
     expect(issues.some((i) => i.includes("ROLE_MCP_FORBIDDEN"))).toBe(true);
     expect(
       parsePluginMcpConfig({
         mcpServers: {
-          praxis: {
+          flagridge: {
             command: "node",
-            args: ["${CLAUDE_PLUGIN_ROOT}/runtime/praxis-mcp.cjs", "--role", "architect"],
+            args: ["${CLAUDE_PLUGIN_ROOT}/runtime/flagridge-mcp.cjs", "--role", "architect"],
           },
         },
       }),
@@ -93,7 +93,7 @@ describe("skill upload rules", () => {
     expect(validateSkillForUpload(skill("name: demo\ndescription: Does a thing."), "demo")).toEqual([]);
   });
 
-  it("rejects XML-like tags in the description (the praxis-ba failure)", () => {
+  it("rejects XML-like tags in the description (the flagridge-ba failure)", () => {
     const issues = validateSkillForUpload(skill("name: demo\ndescription: Plan at `wp/<id>/plan.md`."), "demo");
     expect(issues.join()).toContain("<id>");
   });

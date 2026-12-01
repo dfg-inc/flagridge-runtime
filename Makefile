@@ -1,7 +1,7 @@
-# Praxis one-line commands (macOS / BSD Make compatible)
-# Human UX is Claude UI + role plugins. Make is a thin wrapper over `praxis`.
+# Flagridge one-line commands (macOS / BSD Make compatible)
+# Human UX is Claude UI + role plugins. Make is a thin wrapper over `flagridge`.
 SHELL := /bin/sh
-PRAXIS := node tools/praxis.mjs
+FLAGRIDGE := node tools/flagridge.mjs
 CLI := node packages/cli/dist/main.js
 VERSION ?=
 TEST_REPO ?=
@@ -13,22 +13,22 @@ CONFIRM ?=
 .PHONY: setup verify release-local install-test demo-prepare jira-smoke jira-epic jira-status jira-discover ba architect developer qa ba-preview ba-status ba-apply architect-preview architect-apply architect-status developer-status qa-status quality-up quality-down quality-report quality-ensure demo-status demo-reset claude-plugins verify-claude-plugins verify-claude-hosted-plugins sync-claude-plugins claude-extension verify-claude-extension sync-claude-extension help
 
 help:
-	@echo "Praxis make targets — convenience wrappers over public CLI (see docs/cli and docs/claude-ui)"
+	@echo "Flagridge make targets — convenience wrappers over public CLI (see docs/cli and docs/claude-ui)"
 	@echo "  Primary human UX: Claude UI role plugins, not Make."
 	@echo "  make ba EPIC=PRX-1 REPO=$(REPO)          # Claude Code BA (fallback)"
-	@echo "  praxis ba preview --epic PRX-1 --json    # machine / agent"
+	@echo "  flagridge ba preview --epic PRX-1 --json    # machine / agent"
 
 setup:
-	$(PRAXIS) setup
+	$(FLAGRIDGE) setup
 
 verify:
-	$(PRAXIS) verify
+	$(FLAGRIDGE) verify
 
 release-local:
-	$(PRAXIS) release-local --version "$(VERSION)"
+	$(FLAGRIDGE) release-local --version "$(VERSION)"
 
 install-test:
-	$(PRAXIS) install-test --version "$(VERSION)" --repo "$(TEST_REPO)"
+	$(FLAGRIDGE) install-test --version "$(VERSION)" --repo "$(TEST_REPO)"
 
 demo-prepare: release-local install-test
 	@echo "baseline: npm --prefix $(TEST_REPO) test || true"
@@ -46,16 +46,16 @@ jira-status:
 	$(CLI) jira status --epic "$(EPIC)"
 
 ba:
-	$(PRAXIS) ba --epic "$(EPIC)" --repo "$(REPO)"
+	$(FLAGRIDGE) ba --epic "$(EPIC)" --repo "$(REPO)"
 
 architect:
-	$(PRAXIS) architect --epic "$(EPIC)" --repo "$(REPO)"
+	$(FLAGRIDGE) architect --epic "$(EPIC)" --repo "$(REPO)"
 
 developer:
-	$(PRAXIS) developer --wp "$(WP)" --repo "$(REPO)"
+	$(FLAGRIDGE) developer --wp "$(WP)" --repo "$(REPO)"
 
 qa:
-	$(PRAXIS) qa --wp "$(WP)" --repo "$(REPO)"
+	$(FLAGRIDGE) qa --wp "$(WP)" --repo "$(REPO)"
 
 ba-preview:
 	$(CLI) ba preview --epic "$(EPIC)" --repo "$(REPO)"
@@ -82,10 +82,10 @@ qa-status:
 	$(CLI) quality status
 
 quality-up:
-	$(PRAXIS) quality-up
+	$(FLAGRIDGE) quality-up
 
 quality-down:
-	$(PRAXIS) quality-down
+	$(FLAGRIDGE) quality-down
 
 quality-ensure:
 	$(CLI) quality ensure --json
@@ -97,7 +97,7 @@ demo-status:
 	$(CLI) jira status --epic "$(EPIC)"
 
 demo-reset:
-	$(PRAXIS) demo-reset
+	$(FLAGRIDGE) demo-reset
 
 claude-plugins:
 	node tools/scripts/pack-claude-plugins.mjs --version "$(VERSION)"

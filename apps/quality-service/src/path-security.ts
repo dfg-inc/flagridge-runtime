@@ -69,7 +69,7 @@ export function resolveAllowedPath(
     if (!existsSync(rootAbs)) {
       throw new PathSecurityError(
         "allowed_root_missing",
-        `PRAXIS_QUALITY_ALLOWED_ROOT does not exist: ${rootAbs}`,
+        `FLAGRIDGE_QUALITY_ALLOWED_ROOT does not exist: ${rootAbs}`,
       );
     }
     let rootReal: string;
@@ -78,14 +78,14 @@ export function resolveAllowedPath(
     } catch {
       throw new PathSecurityError(
         "allowed_root_unusable",
-        `cannot resolve PRAXIS_QUALITY_ALLOWED_ROOT: ${rootAbs}`,
+        `cannot resolve FLAGRIDGE_QUALITY_ALLOWED_ROOT: ${rootAbs}`,
       );
     }
     const prefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
     if (real !== rootReal && !real.startsWith(prefix)) {
       throw new PathSecurityError(
         "path_outside_allowed_root",
-        `path ${real} is outside PRAXIS_QUALITY_ALLOWED_ROOT ${rootReal}`,
+        `path ${real} is outside FLAGRIDGE_QUALITY_ALLOWED_ROOT ${rootReal}`,
       );
     }
   }
@@ -96,6 +96,6 @@ export function resolveAllowedPath(
 export function allowedRootFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
-  const v = env.PRAXIS_QUALITY_ALLOWED_ROOT?.trim();
+  const v = env.FLAGRIDGE_QUALITY_ALLOWED_ROOT?.trim();
   return v || undefined;
 }

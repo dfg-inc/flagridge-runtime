@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * External Quality acceptance against praxis-test (colocated src/*.test.js).
+ * External Quality acceptance against flagridge-test (colocated src/*.test.js).
  *
  * Usage:
- *   node tools/scripts/quality-praxis-test-acceptance.mjs
+ *   node tools/scripts/quality-flagridge-test-acceptance.mjs
  *
  * Env:
- *   PRAXIS_TEST_ROOT  default ~/praxis-acceptance/praxis-test
- *   PRAXIS_ACCEPTANCE_ROOT default ~/praxis-acceptance
+ *   FLAGRIDGE_TEST_ROOT  default ~/flagridge-acceptance/flagridge-test
+ *   FLAGRIDGE_ACCEPTANCE_ROOT default ~/flagridge-acceptance
  */
 import {
   existsSync,
@@ -22,29 +22,29 @@ import { spawnSync } from "node:child_process";
 import { createQualityApp, QualityStore } from "../../apps/quality-service/dist/index.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const praxisTest =
-  process.env.PRAXIS_TEST_ROOT ??
-  join(homedir(), "praxis-acceptance", "praxis-test");
+const flagridgeTest =
+  process.env.FLAGRIDGE_TEST_ROOT ??
+  join(homedir(), "flagridge-acceptance", "flagridge-test");
 const allowedRoot =
-  process.env.PRAXIS_ACCEPTANCE_ROOT ??
-  join(homedir(), "praxis-acceptance");
+  process.env.FLAGRIDGE_ACCEPTANCE_ROOT ??
+  join(homedir(), "flagridge-acceptance");
 
 function fail(msg) {
   console.error(`FAIL: ${msg}`);
   process.exit(1);
 }
 
-if (!existsSync(praxisTest)) fail(`praxis-test missing: ${praxisTest}`);
+if (!existsSync(flagridgeTest)) fail(`flagridge-test missing: ${flagridgeTest}`);
 const handoffPath = join(
-  praxisTest,
+  flagridgeTest,
   "design/WP-20260901-001/dev/quality-handoff.json",
 );
 if (!existsSync(handoffPath)) fail(`handoff missing: ${handoffPath}`);
 const handoff = JSON.parse(readFileSync(handoffPath, "utf8"));
 
-const dbDir = mkdtempSync(join(tmpdir(), "praxis-q-ext-"));
+const dbDir = mkdtempSync(join(tmpdir(), "flagridge-q-ext-"));
 const dbPath = join(dbDir, "quality.sqlite");
-const qualityBin = join(root, "apps/quality-service/bin/praxis-quality.mjs");
+const qualityBin = join(root, "apps/quality-service/bin/flagridge-quality.mjs");
 
 // --- CLI ---
 const cli = spawnSync(
@@ -53,18 +53,18 @@ const cli = spawnSync(
     qualityBin,
     "review-path",
     "--path",
-    praxisTest,
+    flagridgeTest,
     "--handoff",
     handoffPath,
     "--project",
-    "praxis-test",
+    "flagridge-test",
   ],
   {
     encoding: "utf8",
     env: {
       ...process.env,
-      PRAXIS_QUALITY_DB: dbPath,
-      PRAXIS_QUALITY_ALLOWED_ROOT: allowedRoot,
+      FLAGRIDGE_QUALITY_DB: dbPath,
+      FLAGRIDGE_QUALITY_ALLOWED_ROOT: allowedRoot,
     },
   },
 );
@@ -89,7 +89,7 @@ if (cliOut.testExecution?.executedCount !== 4) {
 }
 
 // --- HTTP ---
-process.env.PRAXIS_QUALITY_ALLOWED_ROOT = allowedRoot;
+process.env.FLAGRIDGE_QUALITY_ALLOWED_ROOT = allowedRoot;
 const store = new QualityStore(dbPath);
 const server = createQualityApp(store);
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -100,8 +100,8 @@ const post = await fetch(`${base}/reviews/path`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
-    projectId: "praxis-test",
-    path: praxisTest,
+    projectId: "flagridge-test",
+    path: flagridgeTest,
     handoff,
   }),
 });

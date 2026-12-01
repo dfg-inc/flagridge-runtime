@@ -83,12 +83,12 @@ for (const rel of requiredPages) {
 
 const install = readFileSync(join(canonical, "getting-started/installation.md"), "utf8");
 for (const needle of [
-  "praxis-runtime.mcpb",
-  "praxis-ba.zip",
-  "praxis-architect.zip",
-  "praxis-developer.zip",
-  "praxis-quality.zip",
-  "PRAXIS_RUNTIME_UNAVAILABLE",
+  "flagridge-runtime.mcpb",
+  "flagridge-ba.zip",
+  "flagridge-architect.zip",
+  "flagridge-developer.zip",
+  "flagridge-quality.zip",
+  "FLAGRIDGE_RUNTIME_UNAVAILABLE",
   "jira_token",
 ]) {
   if (!install.includes(needle)) fail(`installation guide missing ${needle}`);
@@ -100,23 +100,23 @@ if (install.includes(".mcp.json")) fail("canonical install still documents .mcp.
 
 const qualityGuide = readFileSync(join(canonical, "plugins/quality.md"), "utf8");
 for (const needle of [
-  "praxis_quality_ensure",
-  "praxis_quality_status",
-  "praxis_quality_review",
-  "praxis_quality_apply_preview",
-  "praxis_quality_apply",
+  "flagridge_quality_ensure",
+  "flagridge_quality_status",
+  "flagridge_quality_review",
+  "flagridge_quality_apply_preview",
+  "flagridge_quality_apply",
   "not_started",
   "QUALITY_PACKAGE_MISSING",
   "QUALITY_SQLITE_UNAVAILABLE",
-  "praxis-quality.cjs",
+  "flagridge-quality.cjs",
   "sql.js",
   "QUALITY_SPAWN_FAILED",
   "QUALITY_PREVIEW_STALE",
   "QUALITY_RECONCILIATION_REQUIRED",
   "previewFingerprint",
-  "praxis_quality_apply_status",
-  "praxis_quality_review_show",
-  "praxis.workPackageManifest",
+  "flagridge_quality_apply_status",
+  "flagridge_quality_review_show",
+  "flagridge.workPackageManifest",
 ]) {
   if (!qualityGuide.includes(needle)) fail(`quality guide missing ${needle}`);
 }
@@ -126,12 +126,12 @@ if (/make quality-up/.test(qualityGuide) && /normal/.test(qualityGuide.toLowerCa
 
 const developerGuide = readFileSync(join(canonical, "plugins/developer.md"), "utf8");
 for (const needle of [
-  "praxis_developer_git_status",
-  "praxis_developer_git_preview",
-  "praxis_developer_git_commit",
-  "praxis_developer_git_publish",
-  "praxis_developer_git_merge_request",
-  "praxis_developer_git_merge_request_preview",
+  "flagridge_developer_git_status",
+  "flagridge_developer_git_preview",
+  "flagridge_developer_git_commit",
+  "flagridge_developer_git_publish",
+  "flagridge_developer_git_merge_request",
+  "flagridge_developer_git_merge_request_preview",
   "github_token",
   "baseline",
   "refspec",
@@ -140,11 +140,11 @@ for (const needle of [
 }
 
 for (const f of [
-  "claude-extensions/praxis-runtime.mcpb",
-  "claude-plugins/praxis-ba.zip",
-  "claude-plugins/praxis-architect.zip",
-  "claude-plugins/praxis-developer.zip",
-  "claude-plugins/praxis-quality.zip",
+  "claude-extensions/flagridge-runtime.mcpb",
+  "claude-plugins/flagridge-ba.zip",
+  "claude-plugins/flagridge-architect.zip",
+  "claude-plugins/flagridge-developer.zip",
+  "claude-plugins/flagridge-quality.zip",
 ]) {
   if (!existsSync(join(root, f))) fail(`documented artifact missing: ${f}`);
 }
@@ -153,14 +153,14 @@ const secretHits = [];
 for (const file of walk(canonical)) {
   if (extname(file) !== ".md") continue;
   const text = readFileSync(file, "utf8");
-  if (/ATATT3xFfGF0|praxis-integration-test\.atlassian\.net/.test(text)) {
+  if (/ATATT3xFfGF0|flagridge-integration-test\.atlassian\.net/.test(text)) {
     secretHits.push(relative(root, file));
   }
 }
 if (secretHits.length) fail(`possible live secrets in docs: ${secretHits.join(", ")}`);
 
 const catalogSrc = readFileSync(join(root, "packages/mcp/src/catalog.ts"), "utf8");
-const toolNames = [...catalogSrc.matchAll(/name: "(praxis_[a-z0-9_]+)"/g)].map((m) => m[1]);
+const toolNames = [...catalogSrc.matchAll(/name: "(flagridge_[a-z0-9_]+)"/g)].map((m) => m[1]);
 const toolsPage = readFileSync(join(canonical, "reference/tools.md"), "utf8");
 for (const name of toolNames) {
   if (!toolsPage.includes(name)) fail(`tools.md missing catalog tool ${name}`);
@@ -222,7 +222,7 @@ for (const rel of requiredPages) {
 
 const marketStart = readFileSync(join(marketplaceDocs, "guide/start.md"), "utf8");
 if (marketStart.includes(".mcp.json")) fail("marketplace start still documents .mcp.json");
-if (!marketStart.includes("praxis-runtime.mcpb")) fail("marketplace start missing Runtime MCPB");
+if (!marketStart.includes("flagridge-runtime.mcpb")) fail("marketplace start missing Runtime MCPB");
 if (!marketStart.includes("/user-guide/getting-started/installation")) {
   fail("marketplace start must link canonical install");
 }
@@ -230,13 +230,13 @@ if (!marketStart.includes("/user-guide/reference/prompts")) {
   fail("marketplace start must link prompt library");
 }
 
-const docsBuild = spawnSync("npm", ["run", "build", "-w", "@praxis/docs-site"], {
+const docsBuild = spawnSync("npm", ["run", "build", "-w", "@flagridge/docs-site"], {
   cwd: root,
   encoding: "utf8",
 });
 if ((docsBuild.status ?? 1) !== 0) fail(`docs-site build failed\n${docsBuild.stderr || docsBuild.stdout}`);
 
-const marketBuild = spawnSync("npm", ["run", "build", "-w", "@praxis/marketplace-site"], {
+const marketBuild = spawnSync("npm", ["run", "build", "-w", "@flagridge/marketplace-site"], {
   cwd: root,
   encoding: "utf8",
 });

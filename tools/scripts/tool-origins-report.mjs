@@ -2,7 +2,7 @@
 /**
  * Where do the MCP tools a host shows come from? Read-only report.
  *
- * Starts each known Praxis Runtime build as a stdio MCP server in an empty temporary directory, asks it for its
+ * Starts each known Flagridge Runtime build as a stdio MCP server in an empty temporary directory, asks it for its
  * tools and its doctor build record, and prints one row per origin: bundle sha256, build kind, tool count and a
  * digest of the sorted tool names. Rows with the same digest offer the same tools; a host whose tool list differs
  * from the row of the build it claims to run is holding a stale tool registry (a session opened before the
@@ -24,15 +24,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const split = resolve(root, "..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-const scratch = mkdtempSync(join(tmpdir(), "praxis-origins-"));
+const scratch = mkdtempSync(join(tmpdir(), "flagridge-origins-"));
 
 const bundles = [
-  ["Claude Desktop extension (used by Chat and Code)", join(homedir(), "Library/Application Support/Claude/Claude Extensions/local.mcpb.dfuture-co.praxis-runtime/server/praxis-mcp.cjs")],
-  ["this repository: plugins/runtime bundle", join(root, "plugins/runtime/server/praxis-mcp.cjs")],
-  ["marketplace staged runtime plugin", join(split, "praxis-marketplace/plugins/praxis-runtime/server/praxis-mcp.cjs")],
-  ["marketplace release candidate", join(split, "praxis-marketplace/release-candidate/plugins/praxis-runtime/server/praxis-mcp.cjs")],
+  ["Claude Desktop extension (used by Chat and Code)", join(homedir(), "Library/Application Support/Claude/Claude Extensions/local.mcpb.dfuture-co.flagridge-runtime/server/flagridge-mcp.cjs")],
+  ["this repository: plugins/runtime bundle", join(root, "plugins/runtime/server/flagridge-mcp.cjs")],
+  ["marketplace staged runtime plugin", join(split, "flagridge-marketplace/plugins/flagridge-runtime/server/flagridge-mcp.cjs")],
+  ["marketplace release candidate", join(split, "flagridge-marketplace/release-candidate/plugins/flagridge-runtime/server/flagridge-mcp.cjs")],
 ];
-const mcpbs = [["tracked MCPB (claude-extensions/)", join(root, "claude-extensions/praxis-runtime.mcpb")], ["desktop-install MCPB", join(split, "desktop-install/praxis-runtime.mcpb")]];
+const mcpbs = [["tracked MCPB (claude-extensions/)", join(root, "claude-extensions/flagridge-runtime.mcpb")], ["desktop-install MCPB", join(split, "desktop-install/flagridge-runtime.mcpb")]];
 
 async function probe(label, file) {
   if (!existsSync(file)) return { origin: label, path: file, present: false };
@@ -42,18 +42,18 @@ async function probe(label, file) {
       command: process.execPath,
       args: [file, "--role", "runtime"],
       cwd: scratch,
-      env: { ...hostedCleanEnv(dirname(file)), PRAXIS_SKIP_DOTENV: "1" },
+      env: { ...hostedCleanEnv(dirname(file)), FLAGRIDGE_SKIP_DOTENV: "1" },
       versionNegotiation: versionNegotiationModern(),
       timeoutMs: 20_000,
       clientVersion: version,
     });
     try {
       const names = (await session.client.listTools()).tools.map((t) => t.name).sort();
-      const doctor = parseDoctorEnvelope(await session.client.callTool({ name: "praxis_doctor", arguments: { repo: scratch } }));
+      const doctor = parseDoctorEnvelope(await session.client.callTool({ name: "flagridge_doctor", arguments: { repo: scratch } }));
       row.tools = names.length;
       row.toolDigest = createHash("sha256").update(names.join("\n")).digest("hex");
-      row.hasInspect = names.includes("praxis_workflow_inspect");
-      row.hasSessionStart = names.includes("praxis_session_start");
+      row.hasInspect = names.includes("flagridge_workflow_inspect");
+      row.hasSessionStart = names.includes("flagridge_session_start");
       row.build = { kind: doctor?.data?.build?.kind ?? "unknown", sourceDigest: doctor?.data?.build?.sourceDigest ?? null, coreBaseline: doctor?.data?.build?.coreBaseline ?? null };
     } finally {
       await session.close();
@@ -71,10 +71,10 @@ for (const [label, file] of mcpbs) {
     rows.push({ origin: label, path: file, present: false });
     continue;
   }
-  const dir = mkdtempSync(join(tmpdir(), "praxis-origins-mcpb-"));
+  const dir = mkdtempSync(join(tmpdir(), "flagridge-origins-mcpb-"));
   try {
     const extracted = extractMcpbRuntime(file, dir);
-    const row = await probe(label, join(extracted.dest, "server/praxis-mcp.cjs"));
+    const row = await probe(label, join(extracted.dest, "server/flagridge-mcp.cjs"));
     row.path = file;
     row.mcpbSha256 = sha(file);
     rows.push(row);
@@ -87,7 +87,7 @@ for (const [label, file] of mcpbs) {
 const record = join(homedir(), "Library/Application Support/Claude/extensions-installations.json");
 let installed = null;
 try {
-  const e = JSON.parse(readFileSync(record, "utf8")).extensions?.["local.mcpb.dfuture-co.praxis-runtime"];
+  const e = JSON.parse(readFileSync(record, "utf8")).extensions?.["local.mcpb.dfuture-co.flagridge-runtime"];
   if (e) installed = { version: e.version, mcpbSha256: e.hash, installedAt: e.installedAt, signature: e.signatureInfo?.status };
 } catch {
   /* not a Desktop host */
@@ -99,7 +99,7 @@ const report = { generatedAt: new Date().toISOString(), version, desktopExtensio
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log(`Praxis Runtime tool origins (version string ${version} says nothing about which build is which)\n`);
+  console.log(`Flagridge Runtime tool origins (version string ${version} says nothing about which build is which)\n`);
   for (const r of rows) {
     if (!r.present) console.log(`  absent   ${r.origin}`);
     else if (r.error) console.log(`  ERROR    ${r.origin}: ${r.error}`);

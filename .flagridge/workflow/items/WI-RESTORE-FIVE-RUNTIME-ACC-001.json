@@ -1,11 +1,11 @@
 {
-  "contract": "praxis.workflow.state",
+  "contract": "flagridge.workflow.state",
   "version": "1.0.0",
   "workflowId": "WF-WI-RESTORE-FIVE-RUNTIME-ACC-001",
-  "projectId": "praxis-runtime",
+  "projectId": "flagridge-runtime",
   "workItem": {
     "id": "WI-RESTORE-FIVE-RUNTIME-ACC-001",
-    "projectId": "praxis-runtime",
+    "projectId": "flagridge-runtime",
     "title": "Restore five Runtime acceptance scenarios under secure mode",
     "source": "local",
     "status": "in_progress",
@@ -27,7 +27,7 @@
         {
           "id": "REQ-ACC-001-AC-02",
           "requirementId": "REQ-ACC-001",
-          "statement": "No script sets PRAXIS_SECURITY_MODE=compatibility or removes an approval check.",
+          "statement": "No script sets FLAGRIDGE_SECURITY_MODE=compatibility or removes an approval check.",
           "revision": 1
         },
         {
@@ -55,13 +55,13 @@
         {
           "id": "REQ-ACC-002-AC-02",
           "requirementId": "REQ-ACC-002",
-          "statement": "The test signer refuses to start without PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 and uses only an ephemeral key and a temporary ledger.",
+          "statement": "The test signer refuses to start without FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 and uses only an ephemeral key and a temporary ledger.",
           "revision": 1
         },
         {
           "id": "REQ-ACC-002-AC-03",
           "requirementId": "REQ-ACC-002",
-          "statement": "The test signer never reads operator key paths or PRAXIS_APPROVAL_PRIVATE_KEY from the environment.",
+          "statement": "The test signer never reads operator key paths or FLAGRIDGE_APPROVAL_PRIVATE_KEY from the environment.",
           "revision": 1
         }
       ],
@@ -74,7 +74,7 @@
       "id": "acceptance-harness",
       "name": "Runtime acceptance harness",
       "kind": "module",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "localPath": ".",
       "responsibilities": [
         "Run protected writes in acceptance scripts under real signed authorizations from an ephemeral test signer"
@@ -89,7 +89,7 @@
   ],
   "handoffs": [
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-RESTORE-FIVE-RUNTIME-ACC-001",
       "workItemId": "WI-RESTORE-FIVE-RUNTIME-ACC-001",
@@ -114,7 +114,7 @@
       "decisions": [],
       "assumptions": [],
       "openQuestions": [
-        "Should the test signer live in praxis-core (shared with other repos) or stay in praxis-runtime/tools/scripts?"
+        "Should the test signer live in flagridge-core (shared with other repos) or stay in flagridge-runtime/tools/scripts?"
       ],
       "risks": [
         "Same-user host: an in-process test signer is not an independent broker, so the scenarios prove the verification path, not OS-level isolation."
@@ -130,7 +130,7 @@
       "fingerprint": "sha256:152cb2c1a04147aeca4d8baa42ab29b399588b401256a0f7ca1f51f4d1667201"
     },
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-RESTORE-FIVE-RUNTIME-ACC-001",
       "workItemId": "WI-RESTORE-FIVE-RUNTIME-ACC-001",
@@ -164,15 +164,15 @@
       "decisionRecords": [
         {
           "id": "DEC-ACC-001",
-          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger, runs fixture setup and library calls under real signed authorizations through the existing secure verification path, and is the only place that sets PRAXIS_TEST_ALLOW_SAME_IDENTITY. The five scripts use it; no product security code changes.",
+          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger, runs fixture setup and library calls under real signed authorizations through the existing secure verification path, and is the only place that sets FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY. The five scripts use it; no product security code changes.",
           "confirmed": false,
           "revision": 2,
-          "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. Keeping it in praxis-runtime avoids a new cross-repo dependency; Core already exposes the signing primitives."
+          "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. Keeping it in flagridge-runtime avoids a new cross-repo dependency; Core already exposes the signing primitives."
         }
       ],
       "notes": "DEC-ACC-001 is recorded and UNCONFIRMED: the owner has not confirmed it.",
       "resolved": [
-        "Should the test signer live in praxis-core (shared with other repos) or stay in praxis-runtime/tools/scripts?"
+        "Should the test signer live in flagridge-core (shared with other repos) or stay in flagridge-runtime/tools/scripts?"
       ],
       "nextActions": [
         "Reproduce each failure",
@@ -186,7 +186,7 @@
       "fingerprint": "sha256:1ab794cc558195fed6ab4f418149c75e8847863e07cb4f3c669c42068d806928"
     },
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-RESTORE-FIVE-RUNTIME-ACC-001",
       "workItemId": "WI-RESTORE-FIVE-RUNTIME-ACC-001",
@@ -232,13 +232,13 @@
       "decisionRecords": [
         {
           "id": "DEC-ACC-001",
-          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger, runs fixture setup and library calls under real signed authorizations through the existing secure verification path, and is the only place that sets PRAXIS_TEST_ALLOW_SAME_IDENTITY. The five scripts use it; no product security code changes.",
+          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger, runs fixture setup and library calls under real signed authorizations through the existing secure verification path, and is the only place that sets FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY. The five scripts use it; no product security code changes.",
           "confirmed": false,
           "revision": 2,
-          "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. Keeping it in praxis-runtime avoids a new cross-repo dependency; Core already exposes the signing primitives."
+          "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. Keeping it in flagridge-runtime avoids a new cross-repo dependency; Core already exposes the signing primitives."
         }
       ],
-      "notes": "All five accept:* scripts exit 0 locally. Also changed in praxis-core: featureReadiness ready/missingIntegration, spurious stale-manifest diagnostic, REQ-CFG-001 per-criterion tests. Quality: verify independently and return defects.",
+      "notes": "All five accept:* scripts exit 0 locally. Also changed in flagridge-core: featureReadiness ready/missingIntegration, spurious stale-manifest diagnostic, REQ-CFG-001 per-criterion tests. Quality: verify independently and return defects.",
       "resolved": [],
       "nextActions": [
         "Run the five scripts independently",
@@ -253,7 +253,7 @@
       "fingerprint": "sha256:e7a3c3778d53f404ce4a6e289385b58456358f9a0480363743a801193c21e9c1"
     },
     {
-      "contract": "praxis.role.handoff",
+      "contract": "flagridge.role.handoff",
       "version": "1.0.0",
       "workflowId": "WF-WI-RESTORE-FIVE-RUNTIME-ACC-001",
       "workItemId": "WI-RESTORE-FIVE-RUNTIME-ACC-001",
@@ -296,13 +296,13 @@
       "decisionRecords": [
         {
           "id": "DEC-ACC-001",
-          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger and runs fixture setup and library calls under real signed authorizations through the existing secure verification path. It starts only when the calling npm script has set PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 and the caller passes acknowledgeUnisolated:true. The five scripts use it; no product security code changes.",
+          "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger and runs fixture setup and library calls under real signed authorizations through the existing secure verification path. It starts only when the calling npm script has set FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 and the caller passes acknowledgeUnisolated:true. The five scripts use it; no product security code changes.",
           "confirmed": false,
           "revision": 2,
           "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. The override switch lives in package.json, visible to the operator, instead of being set silently by the helper (revised after Quality finding F-ACC-001)."
         }
       ],
-      "notes": "F-ACC-001 fixed: the signer now requires PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 from the caller (the accept:* npm scripts set it) plus acknowledgeUnisolated:true, with tests. DEC-ACC-001 revised (still unconfirmed). The open question about per-plan token delivery stays a product follow-up, not resolved; it is BLOCKED, not answered.",
+      "notes": "F-ACC-001 fixed: the signer now requires FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 from the caller (the accept:* npm scripts set it) plus acknowledgeUnisolated:true, with tests. DEC-ACC-001 revised (still unconfirmed). The open question about per-plan token delivery stays a product follow-up, not resolved; it is BLOCKED, not answered.",
       "resolved": [
         "Should the broker inbox deliver per-plan tokens to protected MCP tools, and should local requests default instanceId to local?"
       ],
@@ -331,7 +331,7 @@
       "owner": "developer",
       "summary": "REQ-ACC-002-AC-02 and test-broker.mjs disagreed about how the signer is gated.",
       "evidence": [
-        "fixed: helper requires the caller-set PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 and acknowledgeUnisolated; tests added; re-verified by a fresh run"
+        "fixed: helper requires the caller-set FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 and acknowledgeUnisolated; tests added; re-verified by a fresh run"
       ],
       "status": "resolved"
     }
@@ -489,7 +489,7 @@
   "decisions": [
     {
       "id": "DEC-ACC-001",
-      "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger and runs fixture setup and library calls under real signed authorizations through the existing secure verification path. It starts only when the calling npm script has set PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 and the caller passes acknowledgeUnisolated:true. The five scripts use it; no product security code changes.",
+      "statement": "Add one shared acceptance helper, tools/scripts/test-broker.mjs, that creates an ephemeral signing key and temporary ledger and runs fixture setup and library calls under real signed authorizations through the existing secure verification path. It starts only when the calling npm script has set FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 and the caller passes acknowledgeUnisolated:true. The five scripts use it; no product security code changes.",
       "confirmed": false,
       "revision": 2,
       "rationale": "Root cause is in the scripts, not the product: they call protected library writes and seed a mock Jira directly, which secure mode correctly refuses. A shared signer keeps signature, expiry and ledger checks real; compatibility mode would skip them. The override switch lives in package.json, visible to the operator, instead of being set silently by the helper (revised after Quality finding F-ACC-001)."
@@ -520,7 +520,7 @@
       "scenarioId": "ACC-001-AC01-r2",
       "kind": "contract",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
@@ -535,11 +535,11 @@
       "scenarioId": "ACC-001-AC02-r2",
       "kind": "security",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
-        "no script sets PRAXIS_SECURITY_MODE=compatibility; the helper refuses compatibility; packages/ product code unchanged by this work"
+        "no script sets FLAGRIDGE_SECURITY_MODE=compatibility; the helper refuses compatibility; packages/ product code unchanged by this work"
       ],
       "status": "PASS",
       "critical": false
@@ -550,7 +550,7 @@
       "scenarioId": "ACC-001-AC03-r2",
       "kind": "security",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
@@ -566,13 +566,13 @@
       "scenarioId": "ACC-002-AC01-r2",
       "kind": "negative",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
         "test-broker.test.mjs: empty, foreign-key and wrong-action authorizations refused with APPROVAL_*",
         "git-delivery(-e2e): unsigned MCPB protected calls refused, remote and HEAD unchanged",
-        "quality-apply: unsigned praxis_quality_apply refused with APPROVAL_*"
+        "quality-apply: unsigned flagridge_quality_apply refused with APPROVAL_*"
       ],
       "status": "PASS",
       "critical": false
@@ -583,12 +583,12 @@
       "scenarioId": "ACC-002-AC02-r2",
       "kind": "security",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
-        "test-broker.test.mjs: refuses without PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 (unset and 0) and without acknowledgeUnisolated; ephemeral key, temp ledger outside workspace",
-        "node tools/scripts/git-delivery-acceptance.mjs run directly throws 'PRAXIS_TEST_ALLOW_SAME_IDENTITY=1 must be set by the caller'"
+        "test-broker.test.mjs: refuses without FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 (unset and 0) and without acknowledgeUnisolated; ephemeral key, temp ledger outside workspace",
+        "node tools/scripts/git-delivery-acceptance.mjs run directly throws 'FLAGRIDGE_TEST_ALLOW_SAME_IDENTITY=1 must be set by the caller'"
       ],
       "status": "PASS",
       "critical": false
@@ -599,11 +599,11 @@
       "scenarioId": "ACC-002-AC03-r2",
       "kind": "security",
       "serviceId": "acceptance-harness",
-      "repository": "praxis-runtime",
+      "repository": "flagridge-runtime",
       "implementationPath": "",
       "testRef": "",
       "evidence": [
-        "test-broker.test.mjs: operator key path removed from the process and restored on close; PRAXIS_APPROVAL_PRIVATE_KEY present => refuses to start"
+        "test-broker.test.mjs: operator key path removed from the process and restored on close; FLAGRIDGE_APPROVAL_PRIVATE_KEY present => refuses to start"
       ],
       "status": "PASS",
       "critical": false

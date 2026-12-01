@@ -3,9 +3,9 @@ import { dirname, join } from "node:path";
 export const MCPB_MANIFEST_VERSION = "0.4";
 export const MCPB_SCHEMA =
   "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json";
-export const EXTENSION_ID = "praxis-runtime";
-export const EXTENSION_FILE = "praxis-runtime.mcpb";
-export const EXTENSION_CONTRACT = "praxis.claude-extensions.manifest";
+export const EXTENSION_ID = "flagridge-runtime";
+export const EXTENSION_FILE = "flagridge-runtime.mcpb";
+export const EXTENSION_CONTRACT = "flagridge.claude-extensions.manifest";
 
 export const JIRA_USER_CONFIG = {
   jira_base_url: {
@@ -62,37 +62,37 @@ export const JIRA_USER_CONFIG = {
 };
 
 export const JIRA_ENV_MAP = {
-  PRAXIS_JIRA_BASE_URL: "${user_config.jira_base_url}",
-  PRAXIS_JIRA_EMAIL: "${user_config.jira_email}",
-  PRAXIS_JIRA_PROJECT_KEY: "${user_config.jira_project_key}",
-  PRAXIS_JIRA_TOKEN: "${user_config.jira_token}",
-  PRAXIS_GITHUB_TOKEN: "${user_config.github_token}",
-  PRAXIS_GITHUB_API_URL: "${user_config.github_api_url}",
-  PRAXIS_GITLAB_TOKEN: "${user_config.gitlab_token}",
-  PRAXIS_GITLAB_BASE_URL: "${user_config.gitlab_base_url}",
+  FLAGRIDGE_JIRA_BASE_URL: "${user_config.jira_base_url}",
+  FLAGRIDGE_JIRA_EMAIL: "${user_config.jira_email}",
+  FLAGRIDGE_JIRA_PROJECT_KEY: "${user_config.jira_project_key}",
+  FLAGRIDGE_JIRA_TOKEN: "${user_config.jira_token}",
+  FLAGRIDGE_GITHUB_TOKEN: "${user_config.github_token}",
+  FLAGRIDGE_GITHUB_API_URL: "${user_config.github_api_url}",
+  FLAGRIDGE_GITLAB_TOKEN: "${user_config.gitlab_token}",
+  FLAGRIDGE_GITLAB_BASE_URL: "${user_config.gitlab_base_url}",
 };
 
-export function praxisRuntimeManifest(version) {
+export function flagridgeRuntimeManifest(version) {
   return {
     $schema: MCPB_SCHEMA,
     manifest_version: MCPB_MANIFEST_VERSION,
     name: EXTENSION_ID,
-    display_name: "Praxis Runtime",
+    display_name: "Flagridge Runtime",
     version,
     description:
-      "Shared Praxis MCP runtime for Claude Desktop. Local workflows need no tracker; Jira, GitHub and GitLab are optional. Role plugins use these tools.",
+      "Shared Flagridge MCP runtime for Claude Desktop. Local workflows need no tracker; Jira, GitHub and GitLab are optional. Role plugins use these tools.",
     long_description:
-      "Praxis Runtime is the single local MCP server for Praxis BA, Architect, Developer, and Quality.\n\nEverything in this extension's settings is optional: local, no-Jira workflows work out of the box. Configure Jira only to sync with a Jira project, and optionally a GitHub token (MVP Git Delivery) or GitLab token. Run Praxis Doctor to see which providers are available and how approvals are obtained. Tokens are marked sensitive and stored in OS secure storage. Role plugins contain Skills only and do not launch duplicate MCP servers.\n\nYou approve what Praxis changes: before a commit, push, merge request, Jira write or Story confirmation runs, Praxis shows you the exact action in your client's own approval dialog and runs it only if you approve there. Claude Desktop (Chat, Cowork, and the Code tab, which answers the dialog by itself) cannot show that dialog, so protected actions are NOT executed there: read-only tools, previews and reviews keep working, and you apply protected actions from the Claude Code CLI in a terminal. What the agent says you said, a page in your browser and any setting are never accepted as approval. Nothing else needs installing: no service, no system account, no administrator rights.\n\nCLI and CI continue to use `PRAXIS_JIRA_*` / `PRAXIS_GITHUB_*` / `PRAXIS_GITLAB_*`. Desktop injected env wins over repository `.env` files; no setting anywhere makes approval weaker.",
+      "Flagridge Runtime is the single local MCP server for Flagridge BA, Architect, Developer, and Quality.\n\nEverything in this extension's settings is optional: local, no-Jira workflows work out of the box. Configure Jira only to sync with a Jira project, and optionally a GitHub token (MVP Git Delivery) or GitLab token. Run Flagridge Doctor to see which providers are available and how approvals are obtained. Tokens are marked sensitive and stored in OS secure storage. Role plugins contain Skills only and do not launch duplicate MCP servers.\n\nYou approve what Flagridge changes: before a commit, push, merge request, Jira write or Story confirmation runs, Flagridge shows you the exact action in your client's own approval dialog and runs it only if you approve there. Claude Desktop (Chat, Cowork, and the Code tab, which answers the dialog by itself) cannot show that dialog, so protected actions are NOT executed there: read-only tools, previews and reviews keep working, and you apply protected actions from the Claude Code CLI in a terminal. What the agent says you said, a page in your browser and any setting are never accepted as approval. Nothing else needs installing: no service, no system account, no administrator rights.\n\nCLI and CI continue to use `FLAGRIDGE_JIRA_*` / `FLAGRIDGE_GITHUB_*` / `FLAGRIDGE_GITLAB_*`. Desktop injected env wins over repository `.env` files; no setting anywhere makes approval weaker.",
     author: { name: "dfuture-co" },
     license: "Apache-2.0",
-    keywords: ["praxis", "jira", "mcp", "runtime"],
+    keywords: ["flagridge", "jira", "mcp", "runtime"],
     tools_generated: true,
     server: {
       type: "node",
-      entry_point: "server/praxis-mcp.cjs",
+      entry_point: "server/flagridge-mcp.cjs",
       mcp_config: {
         command: "node",
-        args: ["${__dirname}/server/praxis-mcp.cjs", "--role", "runtime"],
+        args: ["${__dirname}/server/flagridge-mcp.cjs", "--role", "runtime"],
         env: { ...JIRA_ENV_MAP },
       },
     },

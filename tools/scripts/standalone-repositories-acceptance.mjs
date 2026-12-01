@@ -75,13 +75,13 @@ function write(path, body) {
 
 function initRepo(dir) {
   git(dir, ["init", "-b", "main"]);
-  git(dir, ["config", "user.email", "standalone@praxis.local"]);
-  git(dir, ["config", "user.name", "praxis-standalone"]);
+  git(dir, ["config", "user.email", "standalone@flagridge.local"]);
+  git(dir, ["config", "user.name", "flagridge-standalone"]);
   git(dir, ["add", "."]);
   git(dir, ["commit", "-m", "standalone initial export"]);
 }
 
-const work = mkdtempSync(join(tmpdir(), "praxis-standalone-acc-"));
+const work = mkdtempSync(join(tmpdir(), "flagridge-standalone-acc-"));
 
 function assertNoMonorepoPath(tree, label) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -94,7 +94,7 @@ function assertNoMonorepoPath(tree, label) {
   if (existsSync(join(tree, "package.json"))) {
     const pkg = JSON.parse(readFileSync(join(tree, "package.json"), "utf8"));
     for (const [n, v] of Object.entries(pkg.dependencies ?? {})) {
-      if (n.startsWith("@praxis/") && v === "*") fail(`${label} workspace * dep ${n}`);
+      if (n.startsWith("@flagridge/") && v === "*") fail(`${label} workspace * dep ${n}`);
     }
   }
 }
@@ -104,7 +104,7 @@ try {
   const baExport = join(work, "ba-export");
   exportStandalone("ba", baExport);
   initRepo(baExport);
-  const baMoved = join(work, "elsewhere", "praxis-ba");
+  const baMoved = join(work, "elsewhere", "flagridge-ba");
   mkdirSync(dirname(baMoved), { recursive: true });
   renameSync(baExport, baMoved);
   assertNoMonorepoPath(baMoved, "ba");
@@ -184,17 +184,17 @@ knowledge:
   const host = join(work, "host");
   mkdirSync(join(host, "knowledge"), { recursive: true });
   const bootOk = run(`node ./tools/session-bootstrap.mjs "${host}"`, baMoved);
-  if (!bootOk.stdout.includes("praxis-ba") && !bootOk.stdout.includes("ba")) {
+  if (!bootOk.stdout.includes("flagridge-ba") && !bootOk.stdout.includes("ba")) {
     fail(`ba SessionStart:\n${bootOk.stdout}\n${bootOk.stderr}`);
   }
 
   const validate = run(
-    `node ./canon-graph/bin/praxis-ba.mjs validate --repo "${emptyCanon}"`,
+    `node ./canon-graph/bin/flagridge-ba.mjs validate --repo "${emptyCanon}"`,
     baMoved,
   );
   if (!validate.ok) fail(`ba validate:\n${validate.stderr}\n${validate.stdout}`);
   const status = run(
-    `node ./canon-graph/bin/praxis-ba.mjs status --repo "${emptyCanon}"`,
+    `node ./canon-graph/bin/flagridge-ba.mjs status --repo "${emptyCanon}"`,
     baMoved,
   );
   if (!status.ok) fail(`ba status:\n${status.stderr}\n${status.stdout}`);
@@ -209,22 +209,22 @@ knowledge:
   const baTgz = readdirSync(baMoved).find((f) => f.endsWith(".tgz"));
   if (!baTgz) fail("ba tgz missing");
 
-  const baConsumer = mkdtempSync(join(tmpdir(), "praxis-ba-consumer-"));
+  const baConsumer = mkdtempSync(join(tmpdir(), "flagridge-ba-consumer-"));
   write(join(baConsumer, "package.json"), { name: "ba-consumer", private: true });
   const baConsInstall = run(`npm install "${join(baMoved, baTgz)}"`, baConsumer);
   if (!baConsInstall.ok) fail(`ba consumer install:\n${baConsInstall.stderr}`);
-  const baBoot = join(baConsumer, "node_modules/@praxis/ba/tools/session-bootstrap.mjs");
+  const baBoot = join(baConsumer, "node_modules/@flagridge/ba/tools/session-bootstrap.mjs");
   if (!existsSync(baBoot)) fail("ba consumer bootstrap missing");
   const baConsBoot = run(`node "${baBoot}" "${host}"`, baConsumer);
   if (!baConsBoot.stdout) fail(`ba consumer SessionStart:\n${baConsBoot.stderr}`);
-  proven.push("1.21 praxis-ba standalone repository");
-  proven.push("1.21.1 praxis-ba standalone package runtime");
+  proven.push("1.21 flagridge-ba standalone repository");
+  proven.push("1.21.1 flagridge-ba standalone package runtime");
 
   // --- Developer ---
   const devExport = join(work, "dev-export");
   exportStandalone("developer", devExport);
   initRepo(devExport);
-  const devMoved = join(work, "elsewhere", "praxis-developer");
+  const devMoved = join(work, "elsewhere", "flagridge-developer");
   mkdirSync(dirname(devMoved), { recursive: true });
   renameSync(devExport, devMoved);
   assertNoMonorepoPath(devMoved, "developer");
@@ -237,7 +237,7 @@ knowledge:
   if (!devTest.ok) fail(`developer tests:\n${devTest.stderr}\n${devTest.stdout}`);
 
   const devBoot = run(`node ./tools/session-bootstrap.mjs "${host}"`, devMoved);
-  if (!/developer|praxis-developer/i.test(devBoot.stdout)) {
+  if (!/developer|flagridge-developer/i.test(devBoot.stdout)) {
     fail(`developer SessionStart:\n${devBoot.stdout}\n${devBoot.stderr}`);
   }
 
@@ -258,9 +258,9 @@ knowledge:
   }
 
   const product = join(work, "dev-product");
-  write(join(product, "src/app.js"), "export const needle = 'praxis-dev-research';\n");
+  write(join(product, "src/app.js"), "export const needle = 'flagridge-dev-research';\n");
   const research = run(
-    `node ./tools/developer-governance.mjs research --product "${product}" --query needle --needle praxis-dev-research --out "${join(work, "research.json")}"`,
+    `node ./tools/developer-governance.mjs research --product "${product}" --query needle --needle flagridge-dev-research --out "${join(work, "research.json")}"`,
     devMoved,
   );
   if (!research.ok) fail(`developer research:\n${research.stderr}\n${research.stdout}`);
@@ -300,7 +300,7 @@ knowledge:
   write(
     join(devMoved, "check-quality-handoff.mjs"),
     `import { readFileSync } from "node:fs";
-import { parseContract, DeveloperToQualityHandoffSchema } from "@praxis/contracts";
+import { parseContract, DeveloperToQualityHandoffSchema } from "@flagridge/contracts";
 parseContract(
   DeveloperToQualityHandoffSchema,
   JSON.parse(readFileSync("./quality-handoff.json", "utf8")),
@@ -318,23 +318,23 @@ console.log("quality-handoff-ok");
   const devTgz = readdirSync(devMoved).find((f) => f.endsWith(".tgz"));
   if (!devTgz) fail("developer tgz missing");
 
-  const devConsumer = mkdtempSync(join(tmpdir(), "praxis-dev-consumer-"));
+  const devConsumer = mkdtempSync(join(tmpdir(), "flagridge-dev-consumer-"));
   write(join(devConsumer, "package.json"), { name: "dev-consumer", private: true });
   const devConsInstall = run(`npm install "${join(devMoved, devTgz)}"`, devConsumer);
   if (!devConsInstall.ok) fail(`developer consumer:\n${devConsInstall.stderr}`);
   const consGov = join(
     devConsumer,
-    "node_modules/@praxis/developer/tools/developer-governance.mjs",
+    "node_modules/@flagridge/developer/tools/developer-governance.mjs",
   );
   if (!existsSync(consGov)) fail("developer consumer governance missing");
   const consBoot = join(
     devConsumer,
-    "node_modules/@praxis/developer/tools/session-bootstrap.mjs",
+    "node_modules/@flagridge/developer/tools/session-bootstrap.mjs",
   );
   const consStart = run(`node "${consBoot}" "${host}"`, devConsumer);
   if (!consStart.stdout) fail(`developer consumer SessionStart:\n${consStart.stderr}`);
-  proven.push("5.16 praxis-developer standalone repository");
-  proven.push("5.16.1 praxis-developer standalone package runtime");
+  proven.push("5.16 flagridge-developer standalone repository");
+  proven.push("5.16.1 flagridge-developer standalone package runtime");
 
   console.log(
     JSON.stringify(

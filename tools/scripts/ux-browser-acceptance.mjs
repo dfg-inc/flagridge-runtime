@@ -33,7 +33,7 @@ const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
 const { connectOfficialMcp, hostedCleanEnv, parseDoctorEnvelope, versionNegotiationLegacy } = await import("./official-mcp-client.mjs");
 const { lastOpenedLink } = await import("./test-browser.mjs");
 const dist = await packClaudeExtension(version);
-const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), mkdtempSync(join(tmpdir(), "praxis-br-")));
+const extracted = extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), mkdtempSync(join(tmpdir(), "flagridge-br-")));
 
 const results = [];
 let cur;
@@ -55,19 +55,19 @@ async function scenario(id, title, fn) {
 }
 
 async function open(elicit) {
-  return connectOfficialMcp({ command: process.execPath, args: extracted.args, cwd: extracted.dest, env: { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, PRAXIS_SKIP_DOTENV: "1", PRAXIS_TEST_REVIEW_NO_BROWSER: "1" }, versionNegotiation: versionNegotiationLegacy(), elicit, timeoutMs: 20_000, clientVersion: version });
+  return connectOfficialMcp({ command: process.execPath, args: extracted.args, cwd: extracted.dest, env: { ...hostedCleanEnv(extracted.dest), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin`, FLAGRIDGE_SKIP_DOTENV: "1", FLAGRIDGE_TEST_REVIEW_NO_BROWSER: "1" }, versionNegotiation: versionNegotiationLegacy(), elicit, timeoutMs: 20_000, clientVersion: version });
 }
 const call = async (s, name, args) => parseDoctorEnvelope(await s.client.callTool({ name, arguments: args })) ?? { ok: false, code: "NO_ENVELOPE" };
 const approve = async () => ({ action: "accept", content: { decision: "approve" } });
 
 const agent = await open(approve);
-const repo = mkdtempSync(join(tmpdir(), "praxis-br-repo-"));
-const stateOf = (id) => JSON.parse(readFileSync(join(repo, ".praxis", "workflow", "items", `${id}.json`), "utf8"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-br-repo-"));
+const stateOf = (id) => JSON.parse(readFileSync(join(repo, ".flagridge", "workflow", "items", `${id}.json`), "utf8"));
 async function must(command, wi) {
   const extra = wi ? { workItemId: wi } : {};
-  const p = await call(agent, "praxis_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
+  const p = await call(agent, "flagridge_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
   if (!p.ok) throw new Error(`${command.action} preview: ${p.code} ${JSON.stringify(p.errors)}`);
-  const a = await call(agent, "praxis_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
+  const a = await call(agent, "flagridge_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data.fingerprint, ...extra });
   if (!a.ok) throw new Error(`${command.action}: ${a.code} ${JSON.stringify(a.errors)}`);
   return a;
 }
@@ -78,7 +78,7 @@ await must({ action: "add-requirement", id: "REQ-ORD-002", statement: "Managers 
 
 const browser = await chromium.launch({ executablePath: chromePath, headless: true });
 const linkOf = async (view, workItemId = wi) => {
-  const r = await call(agent, "praxis_review_render", { repo, view, workItemId });
+  const r = await call(agent, "flagridge_review_render", { repo, view, workItemId });
   if (!r.ok) throw new Error(`render ${view}: ${JSON.stringify(r.errors)}`);
   return { ...r.data, secret: lastOpenedLink(), offline: r.data.file };
 };
@@ -99,10 +99,10 @@ async function page(urlOrFile) {
 async function httpSave(view, workItemId, payload) {
   const l = await linkOf(view, workItemId);
   const html = await (await fetch(l.secret)).text();
-  const data = JSON.parse(html.match(/<script type="application\/json" id="praxis-data">([\s\S]*?)<\/script>/)[1]);
-  const r = await fetch(l.secret.split("?")[0] + "/submit", { method: "POST", headers: { "content-type": "application/json", origin: new URL(l.secret).origin, "x-praxis-review-token": data.token }, body: JSON.stringify({ contract: "praxis.review.submission", version: 1, reviewId: data.reviewId, view, workItemId, baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, ...payload }) });
+  const data = JSON.parse(html.match(/<script type="application\/json" id="flagridge-data">([\s\S]*?)<\/script>/)[1]);
+  const r = await fetch(l.secret.split("?")[0] + "/submit", { method: "POST", headers: { "content-type": "application/json", origin: new URL(l.secret).origin, "x-flagridge-review-token": data.token }, body: JSON.stringify({ contract: "flagridge.review.submission", version: 1, reviewId: data.reviewId, view, workItemId, baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, ...payload }) });
   if (r.status !== 200) throw new Error("setup save " + view + ": " + r.status);
-  const applied = await call(agent, "praxis_review_apply", { repo, fromPage: true, workItemId, view, confirmation: "YES" });
+  const applied = await call(agent, "flagridge_review_apply", { repo, fromPage: true, workItemId, view, confirmation: "YES" });
   if (!applied.ok) throw new Error("setup apply " + view + ": " + applied.code + " " + JSON.stringify(applied.errors));
   return applied.data;
 }
@@ -120,16 +120,16 @@ let wi4;
 const toast = (p) => p.locator("#toast").innerText();
 /**
  * The (scripted) click on Send for approval, then what the agent does next: the page hands the decisions over and records
- * nothing; praxis_review_apply shows exactly them in the client's dialog (here answered by the scripted client).
+ * nothing; flagridge_review_apply shows exactly them in the client's dialog (here answered by the scripted client).
  */
 async function sendForApproval(p, view, workItemId, session = agent) {
-  const before = readFileSync(join(repo, ".praxis", "workflow", "items", `${workItemId}.json`), "utf8");
+  const before = readFileSync(join(repo, ".flagridge", "workflow", "items", `${workItemId}.json`), "utf8");
   await p.locator("#btn-save").click();
   await p.waitForFunction(() => /nothing is recorded yet|Not saved|Cannot reach/.test(document.querySelector("#toast").textContent));
   const shown = await toast(p);
   check(/nothing is recorded yet/.test(shown), `the page hands over and records nothing: ${shown.slice(0, 300)}`);
-  eq(readFileSync(join(repo, ".praxis", "workflow", "items", `${workItemId}.json`), "utf8"), before, "the page's Save wrote nothing");
-  const applied = await call(session, "praxis_review_apply", { repo, fromPage: true, workItemId, view, confirmation: "YES" });
+  eq(readFileSync(join(repo, ".flagridge", "workflow", "items", `${workItemId}.json`), "utf8"), before, "the page's Save wrote nothing");
+  const applied = await call(session, "flagridge_review_apply", { repo, fromPage: true, workItemId, view, confirmation: "YES" });
   check(applied.ok, `apply ${view}: ${applied.code} ${JSON.stringify(applied.errors)}`);
   return { ...applied.data, toast: shown };
 }
@@ -139,7 +139,7 @@ await scenario("B01", "Requirements review in Chrome: controls, point edits, no 
   const p = await page(link.secret);
   check(!(await p.evaluate(() => window.__xss)), "HTML in a requirement must not execute");
   check((await p.locator('[data-req="REQ-ORD-001"] [data-f=statement]').inputValue()).includes("<img src=x"), "the HTML is shown as text in the editable field");
-  const before = readFileSync(join(repo, ".praxis", "workflow", "items", `${wi}.json`), "utf8");
+  const before = readFileSync(join(repo, ".flagridge", "workflow", "items", `${wi}.json`), "utf8");
   await p.locator('[data-ac="REQ-ORD-001-AC-01"] input[value=accepted]').check();
   await p.locator('[data-ac="REQ-ORD-001-AC-02"] input[value=rejected]').check();
   await p.locator('[data-ac="REQ-ORD-001-AC-02"] [data-f=ac-comment]').fill("also by phone");
@@ -147,7 +147,7 @@ await scenario("B01", "Requirements review in Chrome: controls, point edits, no 
   await p.locator('[data-req="REQ-ORD-001"] [data-f=add-ac]').fill("Filtering by status works");
   await p.locator('[data-req="REQ-ORD-001"] [data-f=statement]').fill("Managers can view, search and filter orders");
   await p.locator('[data-req="REQ-ORD-002"] [data-f=scope]').selectOption("deferred");
-  eq(readFileSync(join(repo, ".praxis", "workflow", "items", `${wi}.json`), "utf8"), before, "nothing is written before Save");
+  eq(readFileSync(join(repo, ".flagridge", "workflow", "items", `${wi}.json`), "utf8"), before, "nothing is written before Save");
   await sendForApproval(p, "requirements", wi);
   const s = stateOf(wi);
   const r1 = s.requirements.find((r) => r.id === "REQ-ORD-001");
@@ -183,18 +183,18 @@ await scenario("B01", "Requirements review in Chrome: controls, point edits, no 
 await scenario("B02", "Offline copy and arbitrary requests do not write; handed-over decisions need the dialog", async () => {
   const link = await linkOf("requirements");
   const origin = new URL(link.secret).origin;
-  const before = readFileSync(join(repo, ".praxis", "workflow", "items", `${wi}.json`), "utf8");
+  const before = readFileSync(join(repo, ".flagridge", "workflow", "items", `${wi}.json`), "utf8");
   const off = await page(`file://${link.offline}`);
   await off.locator('[data-req="REQ-ORD-002"] [data-f=comment]').fill("offline comment");
   await off.locator("#btn-save").click();
   check(/No live connection/.test(await toast(off)), "an offline page says it could not save");
   const decisions = await off.locator("#out textarea").inputValue();
-  check(JSON.parse(decisions).contract === "praxis.review.submission", "decisions are produced for hand-over");
-  eq(readFileSync(join(repo, ".praxis", "workflow", "items", `${wi}.json`), "utf8"), before, "the offline page wrote nothing");
+  check(JSON.parse(decisions).contract === "flagridge.review.submission", "decisions are produced for hand-over");
+  eq(readFileSync(join(repo, ".flagridge", "workflow", "items", `${wi}.json`), "utf8"), before, "the offline page wrote nothing");
   const noDialog = await open(undefined);
-  const refused = await call(noDialog, "praxis_review_apply", { repo, workItemId: wi, submission: JSON.stringify({ ...JSON.parse(decisions), requirements: { requirements: [{ id: "REQ-ORD-002", revision: stateOf(wi).requirements.find((r) => r.id === "REQ-ORD-002").revision, criteria: [{ id: "REQ-ORD-002-AC-01", revision: 1, status: "accepted" }], addCriteria: [], removeCriteria: [] }], acceptAll: false } }), confirmation: "YES" });
+  const refused = await call(noDialog, "flagridge_review_apply", { repo, workItemId: wi, submission: JSON.stringify({ ...JSON.parse(decisions), requirements: { requirements: [{ id: "REQ-ORD-002", revision: stateOf(wi).requirements.find((r) => r.id === "REQ-ORD-002").revision, criteria: [{ id: "REQ-ORD-002-AC-01", revision: 1, status: "accepted" }], addCriteria: [], removeCriteria: [] }], acceptAll: false } }), confirmation: "YES" });
   check(!refused.ok && refused.code === "APPROVAL_CLIENT_UI_REQUIRED", `no dialog: ${refused.code}`);
-  eq(readFileSync(join(repo, ".praxis", "workflow", "items", `${wi}.json`), "utf8"), before, "nothing recorded without the dialog");
+  eq(readFileSync(join(repo, ".flagridge", "workflow", "items", `${wi}.json`), "utf8"), before, "nothing recorded without the dialog");
   await noDialog.close();
   // odd requests against the live server
   const base = link.secret.split("?")[0];
@@ -204,9 +204,9 @@ await scenario("B02", "Offline copy and arbitrary requests do not write; handed-
   }
   const page2 = await page(link.secret);
   const res = await page2.evaluate(async ({ base }) => {
-    const data = JSON.parse(document.getElementById("praxis-data").textContent);
-    const body = { contract: "praxis.review.submission", version: 1, reviewId: data.reviewId, view: "requirements", workItemId: "../../../tmp/evil", baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, requirements: { requirements: [], acceptAll: false } };
-    const r = await fetch(`${base}/submit`, { method: "POST", headers: { "content-type": "application/json", "x-praxis-review-token": data.token }, body: JSON.stringify(body) });
+    const data = JSON.parse(document.getElementById("flagridge-data").textContent);
+    const body = { contract: "flagridge.review.submission", version: 1, reviewId: data.reviewId, view: "requirements", workItemId: "../../../tmp/evil", baseFingerprint: data.baseFingerprint, baseStamp: data.baseStamp, requirements: { requirements: [], acceptAll: false } };
+    const r = await fetch(`${base}/submit`, { method: "POST", headers: { "content-type": "application/json", "x-flagridge-review-token": data.token }, body: JSON.stringify(body) });
     return r.status;
   }, { base });
   check(res >= 400, `a submission for another work item path is refused (${res})`);
@@ -345,7 +345,7 @@ await scenario("B06", "Contracts review in Chrome: the user agrees a contract; r
   await must(svc("svc-api", []), wi6);
   await must(svc("svc-web", ["svc-api"]), wi6);
   await must({ action: "set-contract", contract: { id: "C-1", name: "Orders API", providerServiceId: "svc-api", consumerServiceIds: ["svc-web"], schemaRef: "openapi.json", status: "proposed" } }, wi6);
-  const forged = await call(agent, "praxis_workflow_preview", { repo, workItemId: wi6, command: JSON.stringify({ action: "set-contract", contract: { id: "C-1", name: "Orders API", providerServiceId: "svc-api", consumerServiceIds: ["svc-web"], status: "agreed" } }) });
+  const forged = await call(agent, "flagridge_workflow_preview", { repo, workItemId: wi6, command: JSON.stringify({ action: "set-contract", contract: { id: "C-1", name: "Orders API", providerServiceId: "svc-api", consumerServiceIds: ["svc-web"], status: "agreed" } }) });
   check(!forged.ok && forged.code === "USER_DECISION_REQUIRED", "the agent cannot agree it");
   const link = await linkOf("contracts", wi6);
   const p = await page(link.secret);

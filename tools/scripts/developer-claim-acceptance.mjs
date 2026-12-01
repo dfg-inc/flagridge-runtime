@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { createJiraProvider, createMockFetch, createMockJiraState, LOCALIZED_RU_TRANSITIONS } from "@praxis/jira";
+import { createJiraProvider, createMockFetch, createMockJiraState, LOCALIZED_RU_TRANSITIONS } from "@flagridge/jira";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
@@ -34,8 +34,8 @@ const built = spawnSync(
 );
 if ((built.status ?? 1) !== 0) fail(`build failed\n${built.stderr || built.stdout}`);
 
-const { developerClaimOp, developerStatusOp, architectPreviewOp, architectApplyOp, PraxisOpError } =
-  await import("@praxis/cli/operations");
+const { developerClaimOp, developerStatusOp, architectPreviewOp, architectApplyOp, FlagridgeOpError } =
+  await import("@flagridge/cli/operations");
 const {
   seedCanonicalJira,
   writeCanonicalRepo,
@@ -77,7 +77,7 @@ function claimArtifacts(repo, wpKey) {
   const localPath = join(repo, "work-packages", WP_ID, "manifest.json");
   const local = existsSync(localPath) ? JSON.parse(readFileSync(localPath, "utf8")) : {};
   let journalHasClaim = false;
-  const journalPath = join(repo, ".praxis-jira", "journal.json");
+  const journalPath = join(repo, ".flagridge-jira", "journal.json");
   if (existsSync(journalPath)) {
     const journal = JSON.parse(readFileSync(journalPath, "utf8"));
     journalHasClaim = Array.isArray(journal)
@@ -86,7 +86,7 @@ function claimArtifacts(repo, wpKey) {
   }
   return {
     localClaim: local.claim ?? null,
-    claimFile: existsSync(join(repo, ".praxis-jira", "claims", `${wpKey}.json`)),
+    claimFile: existsSync(join(repo, ".flagridge-jira", "claims", `${wpKey}.json`)),
     journalHasClaim,
   };
 }
@@ -98,7 +98,7 @@ async function setupReady(overrides = {}) {
   });
   const fetchImpl = createMockFetch(state, { flavor: "cloud", projectKey: "PRX" });
   const seeded = await seedCanonicalJira(fetchImpl);
-  const repo = mkdtempSync(join(tmpdir(), "praxis-accept-claim-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-claim-"));
   writeCanonicalRepo(repo);
   const hashes = writeProductFiles(repo);
   const preview = await architectPreviewOp({
@@ -224,7 +224,7 @@ const proven = [];
     });
     fail("D: expected JIRA_TRANSITION_NOT_AVAILABLE");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "JIRA_TRANSITION_NOT_AVAILABLE") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "JIRA_TRANSITION_NOT_AVAILABLE") {
       fail(`D: expected JIRA_TRANSITION_NOT_AVAILABLE, got ${e instanceof Error ? e.message : e}`);
     }
     if (!e.details?.issueKey || e.details.semanticAction !== "START_DEVELOPMENT") {
@@ -232,7 +232,7 @@ const proven = [];
     }
     if (!Array.isArray(e.details.available)) fail("D: missing available transitions");
   }
-  if (await claimProvider.getIssueProperty(wpKey, "praxis.claim")) {
+  if (await claimProvider.getIssueProperty(wpKey, "flagridge.claim")) {
     fail("D: Jira claim property must remain null");
   }
   const artifacts = claimArtifacts(repo, wpKey);
@@ -257,7 +257,7 @@ const proven = [];
     });
     fail("E: expected JIRA_TRANSITION_ID_INVALID");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "JIRA_TRANSITION_ID_INVALID") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "JIRA_TRANSITION_ID_INVALID") {
       fail(`E: expected JIRA_TRANSITION_ID_INVALID, got ${e instanceof Error ? e.message : e}`);
     }
     if (e.details?.resolvedValue !== "In Progress") {
@@ -265,7 +265,7 @@ const proven = [];
     }
   }
   if (state.transitionPosts.length) fail("E: non-numeric id reached POST");
-  if (await claimProvider.getIssueProperty(wpKey, "praxis.claim")) fail("E: claim persisted");
+  if (await claimProvider.getIssueProperty(wpKey, "flagridge.claim")) fail("E: claim persisted");
   assertProductUntouched(repo, hashes);
   proven.push("E invalid non-numeric id");
 }
@@ -293,7 +293,7 @@ const proven = [];
 
 {
   const { repo, hashes, wpKey, claimProvider } = await setupReady();
-  const { claimWorkPackage } = await import("@praxis/jira/workflow");
+  const { claimWorkPackage } = await import("@flagridge/jira/workflow");
   await claimWorkPackage({
     provider: claimProvider,
     wpKey,
@@ -310,7 +310,7 @@ const proven = [];
     });
     fail("G: expected WORK_PACKAGE_ALREADY_CLAIMED");
   } catch (e) {
-    if (!(e instanceof PraxisOpError) || e.code !== "WORK_PACKAGE_ALREADY_CLAIMED") {
+    if (!(e instanceof FlagridgeOpError) || e.code !== "WORK_PACKAGE_ALREADY_CLAIMED") {
       fail(`G: expected WORK_PACKAGE_ALREADY_CLAIMED, got ${e instanceof Error ? e.message : e}`);
     }
   }
@@ -333,7 +333,7 @@ const proven = [];
   } catch {
     /* HTTP 400 after a valid id */
   }
-  if (await claimProvider.getIssueProperty(wpKey, "praxis.claim")) {
+  if (await claimProvider.getIssueProperty(wpKey, "flagridge.claim")) {
     fail("H: Jira claim property must remain null");
   }
   const artifacts = claimArtifacts(repo, wpKey);
@@ -348,18 +348,18 @@ await packClaudeExtension(version);
 const { mcpbPath } = await ensurePackedExtension(root, version);
 const { state, fetchImpl, seeded, repo, hashes, wpKey } = await setupReady();
 const httpd = await startMockJiraHttp(fetchImpl);
-const outside = mkdtempSync(join(tmpdir(), "praxis-claim-mcpb-"));
-const unpack = join(outside, "praxis-runtime");
+const outside = mkdtempSync(join(tmpdir(), "flagridge-claim-mcpb-"));
+const unpack = join(outside, "flagridge-runtime");
 mkdirSync(unpack, { recursive: true });
 const extracted = extractMcpbRuntime(mcpbPath, unpack);
 const env = {
   ...hostedCleanEnv(extracted.dest),
-  PRAXIS_JIRA_MODE: "cloud",
-  PRAXIS_JIRA_BASE_URL: httpd.baseUrl,
-  PRAXIS_JIRA_EMAIL: "test@example.com",
-  PRAXIS_JIRA_PROJECT_KEY: "PRX",
-  PRAXIS_JIRA_TOKEN: "tok",
-  PRAXIS_SKIP_DOTENV: "1",
+  FLAGRIDGE_JIRA_MODE: "cloud",
+  FLAGRIDGE_JIRA_BASE_URL: httpd.baseUrl,
+  FLAGRIDGE_JIRA_EMAIL: "test@example.com",
+  FLAGRIDGE_JIRA_PROJECT_KEY: "PRX",
+  FLAGRIDGE_JIRA_TOKEN: "tok",
+  FLAGRIDGE_SKIP_DOTENV: "1",
 };
 let session;
 try {
@@ -373,11 +373,11 @@ try {
     timeoutMs: MCP_STARTUP_BUDGET_MS,
   });
   const listed = await session.client.listTools();
-  if (!(listed.tools ?? []).some((t) => t.name === "praxis_developer_claim")) {
-    fail("MCPB missing praxis_developer_claim");
+  if (!(listed.tools ?? []).some((t) => t.name === "flagridge_developer_claim")) {
+    fail("MCPB missing flagridge_developer_claim");
   }
   const statusRaw = await session.client.callTool({
-    name: "praxis_developer_status",
+    name: "flagridge_developer_status",
     arguments: { workPackage: WP_ID, repo },
   });
   const statusEnv = parseDoctorEnvelope(statusRaw);
@@ -386,7 +386,7 @@ try {
     fail(`MCPB status key ${statusEnv.data?.jiraIssueKey} != ${wpKey}`);
   }
   const claimRaw = await session.client.callTool({
-    name: "praxis_developer_claim",
+    name: "flagridge_developer_claim",
     arguments: { workPackage: WP_ID, repo, confirmation: "YES" },
   });
   const claimEnv = parseDoctorEnvelope(claimRaw);
@@ -399,7 +399,7 @@ try {
     fail("MCPB claim depends on Quality");
   }
   assertProductUntouched(repo, hashes);
-  proven.push("MCPB praxis_developer_claim");
+  proven.push("MCPB flagridge_developer_claim");
 } finally {
   if (session) await session.close();
   await httpd.close();

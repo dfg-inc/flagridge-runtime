@@ -83,7 +83,7 @@ if (rebuild) {
   buildAllPluginArtifacts(join(root, "dist/release-mirror"));
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-q-gov-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-q-gov-pack-"));
 function packWorkspace(name, src) {
   const dest = join(packBase, name);
   cpSync(src, dest, { recursive: true });
@@ -111,18 +111,18 @@ if (existsSync(mirrorDev)) {
   tgzs.push(packWorkspace("developer", mirrorDev));
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-q-gov-"));
-write(join(consumer, "package.json"), { name: "praxis-q-gov", private: true });
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-q-gov-"));
+write(join(consumer, "package.json"), { name: "flagridge-q-gov", private: true });
 const install = run(`npm install ${tgzs.map((p) => `"${p}"`).join(" ")}`, consumer);
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const qbin = join(consumer, "node_modules/@praxis/quality-service/bin/praxis-quality.mjs");
-if (!existsSync(qbin)) fail("packed praxis-quality missing");
+const qbin = join(consumer, "node_modules/@flagridge/quality-service/bin/flagridge-quality.mjs");
+if (!existsSync(qbin)) fail("packed flagridge-quality missing");
 const db = join(consumer, "quality.sqlite");
 
 function q(args) {
   return run(`node "${qbin}" ${args}`, consumer, {
-    env: { ...process.env, PRAXIS_QUALITY_DB: db },
+    env: { ...process.env, FLAGRIDGE_QUALITY_DB: db },
   });
 }
 
@@ -256,7 +256,7 @@ const handoff = {
   const id = aj.auditId;
   const db2 = join(consumer, "quality.sqlite");
   const reread = run(`node "${qbin}" audit-report --id ${id}`, consumer, {
-    env: { ...process.env, PRAXIS_QUALITY_DB: db2 },
+    env: { ...process.env, FLAGRIDGE_QUALITY_DB: db2 },
   });
   const rj = parseJson(reread.stdout);
   if (!rj?.report || rj.report.auditId !== id) fail(`6.3 D: ${reread.stdout}`);
@@ -389,7 +389,7 @@ const handoff = {
   q(`review-path --path "${prod}" --project p68 --skip-tests`);
   const dup = parseJson(q(`propose-norms --project p68 --knowledge-store "${ks}"`).stdout);
   if (dup.proposals?.length) fail("6.8 C duplicate");
-  const kbin = join(consumer, "node_modules/@praxis/knowledge/bin/praxis-knowledge.mjs");
+  const kbin = join(consumer, "node_modules/@flagridge/knowledge/bin/flagridge-knowledge.mjs");
   const rule = aj.proposals[0].proposedRuleId;
   const rej = run(
     `node "${kbin}" finding reject --store "${ks}" --id "${rule}" --reason "not a company norm"`,

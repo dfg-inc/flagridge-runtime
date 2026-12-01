@@ -1,4 +1,4 @@
-export const MCP_CONTRACT = "praxis.mcp.result";
+export const MCP_CONTRACT = "flagridge.mcp.result";
 
 export type McpEnvelope = {
   ok: boolean;

@@ -1,4 +1,4 @@
-# praxis-runtime — GitLab CI (Node 22, tracked vendor/*.tgz, no DinD)
+# flagridge-runtime — GitLab CI (Node 22, tracked vendor/*.tgz, no DinD)
 # Tag pipeline (v$package.json.version): pack MCPB → Generic Package Registry → GitLab Release.
 stages:
   - verify
@@ -34,7 +34,7 @@ build_test:
   stage: verify
   variables:
     # The shared pod is loaded by other jobs: a longer per-test timeout, the assertions are unchanged.
-    PRAXIS_TEST_TIMEOUT_MS: "30000"
+    FLAGRIDGE_TEST_TIMEOUT_MS: "30000"
   script:
     - npm run build
     - npm run typecheck
@@ -43,8 +43,8 @@ build_test:
       su -p node -c '
         export HOME=/home/node
         cd "$CI_PROJECT_DIR"
-        export PRAXIS_BROWSER_EXECUTABLE="$(node -p "require(\"playwright-core\").chromium.executablePath()")"
-        echo "browser: $PRAXIS_BROWSER_EXECUTABLE"
+        export FLAGRIDGE_BROWSER_EXECUTABLE="$(node -p "require(\"playwright-core\").chromium.executablePath()")"
+        echo "browser: $FLAGRIDGE_BROWSER_EXECUTABLE"
         npm run test
       '
 
@@ -84,7 +84,7 @@ r1r2_regression:
 pack_mcpb:
   stage: package
   variables:
-    PRAXIS_TEST_TIMEOUT_MS: "30000"
+    FLAGRIDGE_TEST_TIMEOUT_MS: "30000"
   needs: [build_test, git_delivery, quality_gates, r1r2_regression]
   script:
     - npm run build
@@ -94,13 +94,13 @@ pack_mcpb:
       su -p node -c '
         export HOME=/home/node
         cd "$CI_PROJECT_DIR"
-        export PRAXIS_BROWSER_EXECUTABLE="$(node -p "require(\"playwright-core\").chromium.executablePath()")"
+        export FLAGRIDGE_BROWSER_EXECUTABLE="$(node -p "require(\"playwright-core\").chromium.executablePath()")"
         npm run accept:mcpb-runtime
       '
     - |
       python3 - <<'PY'
       import hashlib, json, pathlib
-      paths = list(pathlib.Path("dist/claude-extensions").rglob("praxis-runtime.mcpb"))
+      paths = list(pathlib.Path("dist/claude-extensions").rglob("flagridge-runtime.mcpb"))
       assert paths, "MCPB missing"
       rows = [{"file": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "bytes": p.stat().st_size} for p in paths]
       pathlib.Path("dist/mcpb-checksums.json").write_text(json.dumps(rows, indent=2) + "\n")
@@ -111,7 +111,7 @@ pack_mcpb:
       - dist/claude-extensions/
       - dist/mcpb-checksums.json
     expire_in: 30 days
-    name: "praxis-runtime-mcpb-$CI_COMMIT_SHORT_SHA"
+    name: "flagridge-runtime-mcpb-$CI_COMMIT_SHORT_SHA"
 
 # Persistent install path: Generic Package Registry + GitLab Release (not job artifacts).
 publish_release:
@@ -122,9 +122,9 @@ publish_release:
   rules:
     - if: $CI_COMMIT_TAG
   variables:
-    PRAXIS_RELEASE_ARTIFACT_NAME: praxis-runtime.mcpb
-    PRAXIS_RELEASE_SEARCH_ROOT: dist/claude-extensions
-    PRAXIS_RELEASE_PACKAGE_NAME: praxis-runtime
-    PRAXIS_RELEASE_KIND: mcpb
+    FLAGRIDGE_RELEASE_ARTIFACT_NAME: flagridge-runtime.mcpb
+    FLAGRIDGE_RELEASE_SEARCH_ROOT: dist/claude-extensions
+    FLAGRIDGE_RELEASE_PACKAGE_NAME: flagridge-runtime
+    FLAGRIDGE_RELEASE_KIND: mcpb
   script:
     - node tools/scripts/publish-gitlab-release.mjs

@@ -57,7 +57,7 @@ if (rebuild || !existsSync(join(mirror, "plugins/architect/tools/architecture-go
   buildAllPluginArtifacts(mirror);
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-arch-gov-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-arch-gov-pack-"));
 const tgzPaths = [];
 for (const id of ["ba", "architect", "developer"]) {
   const dest = join(packBase, id);
@@ -69,30 +69,30 @@ for (const id of ["ba", "architect", "developer"]) {
   tgzPaths.push(join(dest, tgz));
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-arch-gov-"));
-write(join(consumer, "package.json"), { name: "praxis-arch-gov", private: true });
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-arch-gov-"));
+write(join(consumer, "package.json"), { name: "flagridge-arch-gov", private: true });
 const install = run(
   `npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`,
   consumer,
 );
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const baBoot = join(consumer, "node_modules/@praxis/ba/tools/session-bootstrap.cjs");
+const baBoot = join(consumer, "node_modules/@flagridge/ba/tools/session-bootstrap.cjs");
 const archBoot = join(
   consumer,
-  "node_modules/@praxis/architect/tools/session-bootstrap.cjs",
+  "node_modules/@flagridge/architect/tools/session-bootstrap.cjs",
 );
 const devBoot = join(
   consumer,
-  "node_modules/@praxis/developer/tools/session-bootstrap.cjs",
+  "node_modules/@flagridge/developer/tools/session-bootstrap.cjs",
 );
 const gov = join(
   consumer,
-  "node_modules/@praxis/architect/tools/architecture-governance.mjs",
+  "node_modules/@flagridge/architect/tools/architecture-governance.mjs",
 );
 const requestDev = join(
   consumer,
-  "node_modules/@praxis/developer/tools/request-architecture-deviation.mjs",
+  "node_modules/@flagridge/developer/tools/request-architecture-deviation.mjs",
 );
 for (const p of [baBoot, archBoot, devBoot, gov, requestDev]) {
   if (!existsSync(p)) fail(`missing packed path ${p}`);
@@ -144,9 +144,9 @@ function bootPositional(bin, project) {
   const ba = bootPositional(baBoot, valid);
   const arch = bootPositional(archBoot, valid);
   const dev = bootPositional(devBoot, valid);
-  if (!/plugin praxis-ba@/.test(ba.stdout)) fail(`BA role missing:\n${ba.stdout}`);
-  if (!/plugin praxis-architect@/.test(arch.stdout)) fail(`architect role missing:\n${arch.stdout}`);
-  if (!/plugin praxis-developer@/.test(dev.stdout)) fail(`developer role missing:\n${dev.stdout}`);
+  if (!/plugin flagridge-ba@/.test(ba.stdout)) fail(`BA role missing:\n${ba.stdout}`);
+  if (!/plugin flagridge-architect@/.test(arch.stdout)) fail(`architect role missing:\n${arch.stdout}`);
+  if (!/plugin flagridge-developer@/.test(dev.stdout)) fail(`developer role missing:\n${dev.stdout}`);
   proven.push("1.4 project-config parity");
 }
 

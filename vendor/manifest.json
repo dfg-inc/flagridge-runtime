@@ -2,11 +2,11 @@
   "version": "0.1.0-alpha.49.3",
   "baseline": "e5617a285bf61b8516516c0598d64aa9e34c8e8b",
   "packages": [
-    "@praxis/contracts",
-    "@praxis/project-config",
-    "@praxis/knowledge",
-    "@praxis/jira",
-    "@praxis/vcs",
-    "@praxis/cli"
+    "@flagridge/contracts",
+    "@flagridge/project-config",
+    "@flagridge/knowledge",
+    "@flagridge/jira",
+    "@flagridge/vcs",
+    "@flagridge/cli"
   ]
 }

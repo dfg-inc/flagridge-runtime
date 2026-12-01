@@ -5,10 +5,10 @@
  * Env (CI):
  *   CI_COMMIT_TAG, CI_COMMIT_SHA, CI_API_V4_URL, CI_PROJECT_ID, CI_JOB_TOKEN,
  *   CI_SERVER_URL, CI_PROJECT_PATH
- *   PRAXIS_RELEASE_ARTIFACT_NAME  e.g. praxis-runtime.mcpb
- *   PRAXIS_RELEASE_SEARCH_ROOT    e.g. dist/claude-extensions
- *   PRAXIS_RELEASE_PACKAGE_NAME   generic package name (default: CI_PROJECT_NAME)
- *   PRAXIS_RELEASE_KIND           mcpb | zip
+ *   FLAGRIDGE_RELEASE_ARTIFACT_NAME  e.g. flagridge-runtime.mcpb
+ *   FLAGRIDGE_RELEASE_SEARCH_ROOT    e.g. dist/claude-extensions
+ *   FLAGRIDGE_RELEASE_PACKAGE_NAME   generic package name (default: CI_PROJECT_NAME)
+ *   FLAGRIDGE_RELEASE_KIND           mcpb | zip
  */
 import { createHash } from "node:crypto";
 import {
@@ -76,7 +76,7 @@ function loadCompatibility(root, kind, version) {
   return {
     ...base,
     installModel: "Claude Desktop / Cowork role plugin ZIP",
-    requires: ["praxis-runtime (MCPB from praxis-runtime Releases)"],
+    requires: ["flagridge-runtime (MCPB from flagridge-runtime Releases)"],
     notes:
       "Skills-only ZIP. Does not embed Runtime. Version independently of other Skills.",
   };
@@ -150,14 +150,14 @@ async function main() {
   const projectId = required("CI_PROJECT_ID");
   const projectPath = required("CI_PROJECT_PATH");
   const serverUrl = (process.env.CI_SERVER_URL || "").replace(/\/$/, "");
-  const artifactName = required("PRAXIS_RELEASE_ARTIFACT_NAME");
-  const searchRoot = required("PRAXIS_RELEASE_SEARCH_ROOT");
+  const artifactName = required("FLAGRIDGE_RELEASE_ARTIFACT_NAME");
+  const searchRoot = required("FLAGRIDGE_RELEASE_SEARCH_ROOT");
   const packageName =
-    process.env.PRAXIS_RELEASE_PACKAGE_NAME ||
+    process.env.FLAGRIDGE_RELEASE_PACKAGE_NAME ||
     process.env.CI_PROJECT_NAME ||
-    "praxis-product";
+    "flagridge-product";
   // an .mcpb is the Runtime extension, anything else a role plugin ZIP: the artifact decides when the kind is not given
-  const kind = process.env.PRAXIS_RELEASE_KIND || (artifactName.endsWith(".mcpb") ? "mcpb" : "zip");
+  const kind = process.env.FLAGRIDGE_RELEASE_KIND || (artifactName.endsWith(".mcpb") ? "mcpb" : "zip");
 
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const version = pkg.version;

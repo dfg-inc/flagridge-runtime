@@ -1,11 +1,11 @@
-# Praxis Runtime
+# Flagridge Runtime
 
 Install this Claude Desktop Extension once. Role plugins use its tools.
 
 ## Install (no terminal)
 
 1. Claude Desktop → **Settings** → **Extensions** → **Advanced settings** → **Install extension**
-2. Select `praxis-runtime.mcpb` from this folder
+2. Select `flagridge-runtime.mcpb` from this folder
 3. Configure:
    - Jira Base URL
    - Jira Email
@@ -16,7 +16,7 @@ Install this Claude Desktop Extension once. Role plugins use its tools.
 
 Do not use `launchctl setenv`, `source .env`, or paste tokens into chat.
 
-To update Jira later: **Settings → Extensions → Praxis Runtime → Settings**. No reinstall required.
+To update Jira later: **Settings → Extensions → Flagridge Runtime → Settings**. No reinstall required.
 
 Organization owners may upload this custom desktop extension where Team/Enterprise deployment is supported. Public directory publishing is not required.
 

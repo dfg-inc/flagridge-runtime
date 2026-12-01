@@ -13,7 +13,7 @@ import {
   type ApprovalRequest,
   type AskAnswer,
   type UserApprovalChannel,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import { appendDecisions, ledgerLocation, ledgerRoot, readDecisionLedger, repositoryKey } from "./decision-ledger.js";
 import { callTool } from "./tools.js";
 import { applyRuntimeCommand, loadWorkflow } from "./workflow-store.js";
@@ -26,13 +26,13 @@ import type { McpEnvelope } from "./workflow-test-helpers.js";
  */
 
 beforeAll(() => {
-  process.env.PRAXIS_TEST_APPROVALS = "1";
+  process.env.FLAGRIDGE_TEST_APPROVALS = "1";
 });
 
-const savedHome = process.env.PRAXIS_STATE_HOME;
+const savedHome = process.env.FLAGRIDGE_STATE_HOME;
 afterEach(() => {
-  process.env.PRAXIS_STATE_HOME = savedHome;
-  delete process.env.PRAXIS_BUNDLE_KIND;
+  process.env.FLAGRIDGE_STATE_HOME = savedHome;
+  delete process.env.FLAGRIDGE_BUNDLE_KIND;
 });
 
 const call = async (tool: string, repo: string, args: Record<string, unknown> = {}, channel?: UserApprovalChannel): Promise<McpEnvelope> =>
@@ -52,9 +52,9 @@ function dialog(answer: AskAnswer["answer"] = "approve") {
 
 async function record(repo: string, command: object, workItemId?: string, channel?: UserApprovalChannel): Promise<McpEnvelope> {
   const extra = workItemId ? { workItemId } : {};
-  const previewed = await call("praxis_workflow_preview", repo, { command: JSON.stringify(command), ...extra });
+  const previewed = await call("flagridge_workflow_preview", repo, { command: JSON.stringify(command), ...extra });
   if (!previewed.ok) return previewed;
-  return call("praxis_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint, ...extra }, channel);
+  return call("flagridge_workflow_apply", repo, { command: JSON.stringify(command), confirmation: "YES", previewFingerprint: previewed.data.fingerprint, ...extra }, channel);
 }
 
 async function must(repo: string, command: object, workItemId?: string, channel?: UserApprovalChannel): Promise<McpEnvelope> {
@@ -64,21 +64,21 @@ async function must(repo: string, command: object, workItemId?: string, channel?
 }
 
 async function project(dir?: string): Promise<{ repo: string; id: string; item: string }> {
-  const repo = dir ?? mkdtempSync(join(tmpdir(), "praxis-ledger-"));
+  const repo = dir ?? mkdtempSync(join(tmpdir(), "flagridge-ledger-"));
   const opened = await must(repo, { action: "open", projectId: "orders", title: "Order list", request: "Managers view orders", mode: "guided" });
   const id = opened.data.workItemId as string;
   await must(repo, { action: "add-requirement", id: "REQ-ORD-001", statement: "Managers can view orders", acceptanceCriteria: ["The list shows all orders", "Each row shows the order number"] }, id);
-  return { repo, id, item: join(repo, ".praxis", "workflow", "items", `${id}.json`) };
+  return { repo, id, item: join(repo, ".flagridge", "workflow", "items", `${id}.json`) };
 }
 
 /** The user's "accept all" in the requirements review, approved in the client's dialog. */
 async function acceptAll(repo: string, id: string, channel = dialog().channel): Promise<McpEnvelope> {
   const s = loadWorkflow(repo, id)!;
-  const submission = { contract: "praxis.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [], acceptAll: true } };
-  return call("praxis_review_apply", repo, { submission: JSON.stringify(submission), confirmation: "YES", workItemId: id }, channel);
+  const submission = { contract: "flagridge.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [], acceptAll: true } };
+  return call("flagridge_review_apply", repo, { submission: JSON.stringify(submission), confirmation: "YES", workItemId: id }, channel);
 }
 
-const status = async (repo: string, id: string) => (await call("praxis_workflow_status", repo, { workItemId: id })).data.acceptance as { integrity: Record<string, number>; independentVerification: string; subjects: Array<{ subject: string; integrity: string; reason: string }>; note: string };
+const status = async (repo: string, id: string) => (await call("flagridge_workflow_status", repo, { workItemId: id })).data.acceptance as { integrity: Record<string, number>; independentVerification: string; subjects: Array<{ subject: string; integrity: string; reason: string }>; note: string };
 const ledgerOf = (repo: string, id: string) => {
   const reading = readDecisionLedger(repo, id);
   return reading.status === "available" ? reading.entries : [];
@@ -92,9 +92,9 @@ function forge(item: string, edit: (state: any) => void): void {
 }
 
 const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=praxis-test", "-c", "user.email=praxis-test@example.invalid", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], {
+  execFileSync("git", ["-c", "user.name=flagridge-test", "-c", "user.email=flagridge-test@example.invalid", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], {
     cwd,
-    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !/^(PRAXIS_|GITHUB_TOKEN|GH_TOKEN|GITLAB_TOKEN)/.test(k))),
+    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !/^(FLAGRIDGE_|GITHUB_TOKEN|GH_TOKEN|GITLAB_TOKEN)/.test(k))),
     stdio: "pipe",
   }).toString();
 
@@ -153,7 +153,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
     expect(gate.ok).toBe(false);
     expect(gate.code).toBe("ACCEPTANCE_UNVERIFIED");
     expect(gate.errors!.join(" ")).toMatch(/acceptance criterion REQ-ORD-001-AC-01 is marked accepted in the work item file/);
-    const inspected = (await call("praxis_workflow_inspect", repo, { view: "requirements", workItemId: id })).data as any;
+    const inspected = (await call("flagridge_workflow_inspect", repo, { view: "requirements", workItemId: id })).data as any;
     expect(inspected.requirements[0].acceptanceCriteria.map((c: any) => c.integrity)).toEqual(["unverified", "unverified"]);
     expect(inspected.requirementReview.progress).toMatchObject({ accepted: 0, complete: false });
     // the file's own claims are never erased by a later write
@@ -164,7 +164,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
   it("a forged actionId (copied from another criterion) reads invalid; an edited accepted text reads invalid", async () => {
     const { repo, id, item } = await project();
     const { channel } = dialog();
-    const first = await call("praxis_review_apply", repo, { submission: JSON.stringify(submissionFor(repo, id, [{ id: "REQ-ORD-001-AC-01", revision: 1, from: "pending", status: "accepted" }])), confirmation: "YES", workItemId: id }, channel);
+    const first = await call("flagridge_review_apply", repo, { submission: JSON.stringify(submissionFor(repo, id, [{ id: "REQ-ORD-001-AC-01", revision: 1, from: "pending", status: "accepted" }])), confirmation: "YES", workItemId: id }, channel);
     expect(first.ok, JSON.stringify(first.errors)).toBe(true);
     forge(item, (state) => {
       state.requirements[0].acceptanceCriteria[1].review = { status: "accepted" };
@@ -181,7 +181,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
   });
 
   it("a copy of the repository (another git common dir) reads every acceptance unverified; a linked worktree of the same repository reads them accepted", async () => {
-    const base = mkdtempSync(join(tmpdir(), "praxis-ledger-git-"));
+    const base = mkdtempSync(join(tmpdir(), "flagridge-ledger-git-"));
     const main = join(base, "main");
     mkdirSync(main);
     git(main, "init", "-q");
@@ -190,7 +190,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
     git(main, "commit", "-q", "-m", "init");
     const { id } = await project(main);
     expect((await acceptAll(main, id)).ok).toBe(true);
-    git(main, "add", "-A", ".praxis/workflow/items");
+    git(main, "add", "-A", ".flagridge/workflow/items");
     git(main, "commit", "-q", "-m", "accepted");
     expect(repositoryKey(main).source).toBe("git-common-dir");
     // a linked worktree: same common dir, same ledger
@@ -206,7 +206,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
     // a .git file planted to point at the original's worktree is not confirmed by git's back-pointer: keyed by its own root
     const planted = join(base, "planted");
     mkdirSync(planted);
-    cpSync(join(main, ".praxis"), join(planted, ".praxis"), { recursive: true });
+    cpSync(join(main, ".flagridge"), join(planted, ".flagridge"), { recursive: true });
     writeFileSync(join(planted, ".git"), `gitdir: ${join(main, ".git", "worktrees", "linked")}\n`);
     expect(repositoryKey(planted)).toMatchObject({ source: "project-root" });
     expect((await status(planted, id)).integrity).toMatchObject({ accepted: 0 });
@@ -214,7 +214,7 @@ describe("forged acceptance (T-repo writes the repository, not the ledger)", () 
     // .git and a back-pointer naming the planted file itself. Not under the original's worktrees/: keyed by its own root
     const forged = join(base, "forged");
     mkdirSync(join(forged, "fakegit"), { recursive: true });
-    cpSync(join(main, ".praxis"), join(forged, ".praxis"), { recursive: true });
+    cpSync(join(main, ".flagridge"), join(forged, ".flagridge"), { recursive: true });
     writeFileSync(join(forged, ".git"), "gitdir: fakegit\n");
     writeFileSync(join(forged, "fakegit", "commondir"), "../../main/.git\n");
     writeFileSync(join(forged, "fakegit", "gitdir"), `${join(forged, ".git")}\n`);
@@ -230,10 +230,10 @@ describe("the ledger cannot be written or would be inside the repository: the hu
   it("a ledger that resolves inside the repository (here through a link) is refused (DECISION_LEDGER_UNAVAILABLE) and nothing reads as accepted", async () => {
     const { repo, id, item } = await project();
     // a state home whose ledger folder is a link into the repository: only the resolved path shows it
-    const home = mkdtempSync(join(tmpdir(), "praxis-ledger-home-"));
+    const home = mkdtempSync(join(tmpdir(), "flagridge-ledger-home-"));
     mkdirSync(join(repo, "planted-ledger"));
     symlinkSync(join(repo, "planted-ledger"), join(home, "ledger"));
-    process.env.PRAXIS_STATE_HOME = home;
+    process.env.FLAGRIDGE_STATE_HOME = home;
     const before = readFileSync(item);
     const applied = await acceptAll(repo, id);
     expect(applied.ok).toBe(false);
@@ -285,7 +285,7 @@ describe("the ledger cannot be written or would be inside the repository: the hu
 
 describe("only an approval given in this call records an acceptance", () => {
   it("an approval made outside the call (a test helper, an object kept from elsewhere) writes the claim but the ledger never backs it", () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-ledger-outside-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-ledger-outside-"));
     const opened = applyRuntimeCommand(repo, { action: "open", projectId: "p", title: "Outside", request: "r", mode: "guided" });
     applyRuntimeCommand(repo, { action: "add-requirement", id: "REQ-OUT-001", statement: "Users can view things", acceptanceCriteria: ["A list is shown"] }, opened.workItemId);
     const command = { action: "accept-requirements", via: "approved" };
@@ -297,7 +297,7 @@ describe("only an approval given in this call records an acceptance", () => {
   });
 
   it("a human act approved in the dialog is recorded for exactly its subject", async () => {
-    const repo = mkdtempSync(join(tmpdir(), "praxis-ledger-act-"));
+    const repo = mkdtempSync(join(tmpdir(), "flagridge-ledger-act-"));
     await must(repo, { action: "open", projectId: "p", title: "Act", request: "r", mode: "classic" }, undefined, dialog().channel);
     const id = loadWorkflow(repo)!.workItem.id;
     await must(repo, { action: "add-requirement", id: "REQ-ACT-001", statement: "Users can view things", acceptanceCriteria: ["A list is shown"] }, id);
@@ -319,8 +319,8 @@ describe("a 0.1.0-alpha.49.2 work item", () => {
       delete state.acceptanceActions;
     });
     expect((await status(repo, id)).integrity).toMatchObject({ accepted: 0, unverified: 3 });
-    const rendered = (await call("praxis_review_render", repo, { view: "requirements", serve: false, workItemId: id })).data as { file: string };
-    expect(readFileSync(rendered.file, "utf8")).toMatch(/not backed by a Praxis decision record on this computer/);
+    const rendered = (await call("flagridge_review_render", repo, { view: "requirements", serve: false, workItemId: id })).data as { file: string };
+    expect(readFileSync(rendered.file, "utf8")).toMatch(/not backed by a Flagridge decision record on this computer/);
     const { channel, seen } = dialog();
     expect((await acceptAll(repo, id, channel)).ok).toBe(true);
     expect(seen[0]!.description).toContain("'The list shows all orders'");
@@ -331,13 +331,13 @@ describe("a 0.1.0-alpha.49.2 work item", () => {
 
 describe("where the ledger is", () => {
   it("a production bundle takes the home directory from the account database, never from the environment", () => {
-    process.env.PRAXIS_STATE_HOME = "/tmp/praxis-elsewhere";
-    expect(ledgerRoot()).toBe("/tmp/praxis-elsewhere/ledger");
-    process.env.PRAXIS_BUNDLE_KIND = "production";
+    process.env.FLAGRIDGE_STATE_HOME = "/tmp/flagridge-elsewhere";
+    expect(ledgerRoot()).toBe("/tmp/flagridge-elsewhere/ledger");
+    process.env.FLAGRIDGE_BUNDLE_KIND = "production";
     const saved = process.env.HOME;
-    process.env.HOME = "/tmp/praxis-fake-home";
+    process.env.HOME = "/tmp/flagridge-fake-home";
     try {
-      expect(ledgerRoot()).toBe(join(userInfo().homedir, ".praxis", "ledger"));
+      expect(ledgerRoot()).toBe(join(userInfo().homedir, ".flagridge", "ledger"));
     } finally {
       process.env.HOME = saved;
     }
@@ -346,5 +346,5 @@ describe("where the ledger is", () => {
 
 function submissionFor(repo: string, id: string, criteria: Array<Record<string, unknown>>) {
   const s = loadWorkflow(repo, id)!;
-  return { contract: "praxis.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [{ id: "REQ-ORD-001", revision: s.requirements[0]!.revision, criteria }] } };
+  return { contract: "flagridge.review.submission", version: 1, reviewId: "t", view: "requirements", workItemId: id, baseFingerprint: fingerprintFor(s, "requirements"), baseStamp: reviewStamp(s, "requirements"), baseState: workStateStamp(s), requirements: { requirements: [{ id: "REQ-ORD-001", revision: s.requirements[0]!.revision, criteria }] } };
 }

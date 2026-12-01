@@ -26,7 +26,7 @@ const {
   resolveWorkPackageTitle,
   selectArchitectWorkPackages,
   WorkPackageScopeError,
-} = await import("@praxis/jira/workflow");
+} = await import("@flagridge/jira/workflow");
 
 function seed(repo, id, opts = {}) {
   const design = join(repo, "design", id);
@@ -55,7 +55,7 @@ const cases = {};
 }
 
 {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-title-b-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-title-b-"));
   seed(repo, "WP-20260914-002", { designTitle: "Add reset() to the counter library" });
   const local = resolveLocalWorkPackage(repo, "WP-20260914-002");
   const n = readNormalizedWorkPackage(repo, local);
@@ -74,7 +74,7 @@ const cases = {};
 }
 
 {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-title-d-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-title-d-"));
   seed(repo, "WP-20260914-002", {});
   let code;
   try {
@@ -91,7 +91,7 @@ const cases = {};
 }
 
 {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-title-e-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-title-e-"));
   seed(repo, "WP-20260914-002", { manifestTitle: "---", heading: "---" });
   let code;
   try {

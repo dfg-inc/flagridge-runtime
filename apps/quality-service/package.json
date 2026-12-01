@@ -1,12 +1,12 @@
 {
-  "name": "@praxis/quality-service",
+  "name": "@flagridge/quality-service",
   "version": "0.1.0-alpha.49.3",
   "private": true,
   "type": "module",
-  "description": "Praxis quality-service: reviews, audits, rollback/return metrics",
+  "description": "Flagridge quality-service: reviews, audits, rollback/return metrics",
   "license": "Apache-2.0",
   "bin": {
-    "praxis-quality": "./bin/praxis-quality.mjs"
+    "flagridge-quality": "./bin/flagridge-quality.mjs"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -23,8 +23,8 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@praxis/contracts": "file:../../vendor/praxis-contracts-0.1.0-alpha.49.3.tgz",
-    "@praxis/knowledge": "file:../../vendor/praxis-knowledge-0.1.0-alpha.49.3.tgz",
+    "@flagridge/contracts": "file:../../vendor/flagridge-contracts-0.1.0-alpha.49.3.tgz",
+    "@flagridge/knowledge": "file:../../vendor/flagridge-knowledge-0.1.0-alpha.49.3.tgz",
     "sql.js": "^1.13.0"
   },
   "devDependencies": {

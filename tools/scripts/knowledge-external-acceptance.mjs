@@ -4,7 +4,7 @@
  *
  * Proves BA / Architect / Developer session-bootstrap.cjs from release-mirror
  * artifacts load role/stage slices, precedence, skipped/unavailable paths,
- * and the finding propose/reject/accept lifecycle via praxis-knowledge CLI.
+ * and the finding propose/reject/accept lifecycle via flagridge-knowledge CLI.
  *
  * Usage (monorepo root):
  *   node tools/scripts/knowledge-external-acceptance.mjs [--rebuild]
@@ -27,7 +27,7 @@ import { buildAllPluginArtifacts } from "./package-plugins.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const mirror = join(root, "dist/release-mirror");
 const rebuild = process.argv.includes("--rebuild");
-const knowledgeCli = join(root, "packages/knowledge/bin/praxis-knowledge.mjs");
+const knowledgeCli = join(root, "packages/knowledge/bin/flagridge-knowledge.mjs");
 const knowledgeDist = join(root, "packages/knowledge/dist/index.js");
 
 function fail(msg) {
@@ -80,7 +80,7 @@ function writeRule(dir, id, roles, stages, title = id) {
 }
 
 if (!existsSync(knowledgeDist)) {
-  console.log("building @praxis/knowledge…");
+  console.log("building @flagridge/knowledge…");
   const b = run("npm run build --workspaces --if-present", root);
   if (!b.ok) fail(`knowledge build failed:\n${b.stderr}`);
 }
@@ -99,7 +99,7 @@ for (const id of ["ba", "architect", "developer"]) {
   if (!existsSync(skill)) fail(`packed ${id} missing skills/session-start`);
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-know-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-know-pack-"));
 const tgzPaths = [];
 for (const id of ["ba", "architect", "developer"]) {
   const dest = join(packBase, id);
@@ -111,10 +111,10 @@ for (const id of ["ba", "architect", "developer"]) {
   tgzPaths.push(join(dest, tgz));
 }
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-know-ext-"));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-know-ext-"));
 write(
   join(consumer, "package.json"),
-  JSON.stringify({ name: "praxis-know-ext", private: true }, null, 2),
+  JSON.stringify({ name: "flagridge-know-ext", private: true }, null, 2),
 );
 const install = run(
   `npm install ${tgzPaths.map((p) => `"${p}"`).join(" ")}`,
@@ -122,14 +122,14 @@ const install = run(
 );
 if (!install.ok) fail(`npm install plugins failed:\n${install.stderr}`);
 
-const baBoot = join(consumer, "node_modules/@praxis/ba/tools/session-bootstrap.cjs");
+const baBoot = join(consumer, "node_modules/@flagridge/ba/tools/session-bootstrap.cjs");
 const archBoot = join(
   consumer,
-  "node_modules/@praxis/architect/tools/session-bootstrap.cjs",
+  "node_modules/@flagridge/architect/tools/session-bootstrap.cjs",
 );
 const devBoot = join(
   consumer,
-  "node_modules/@praxis/developer/tools/session-bootstrap.cjs",
+  "node_modules/@flagridge/developer/tools/session-bootstrap.cjs",
 );
 for (const p of [baBoot, archBoot, devBoot]) {
   if (!existsSync(p)) fail(`missing installed bootstrap: ${p}`);
@@ -188,7 +188,7 @@ function boot(label, bin, args = "") {
 
 // Missing .project — no crash, skipped knowledge
 {
-  const bare = mkdtempSync(join(tmpdir(), "praxis-know-bare-"));
+  const bare = mkdtempSync(join(tmpdir(), "flagridge-know-bare-"));
   const out = run(`node "${baBoot}"`, bare);
   if (!out.stdout) fail(`missing .project produced no output:\n${out.stderr}`);
   if (!/\.project missing/i.test(out.stdout)) fail("expected .project missing");
@@ -268,7 +268,7 @@ writeProject();
   // Use API via node -e against installed? Prefer monorepo knowledge CLI for lifecycle;
   // for bootstrap, product override changes which file wins but id stays override-demo.
   // Prove via loadApplicableSlice in-process from monorepo contracts isn't available in consumer.
-  // Use praxis-knowledge from monorepo for slice level check:
+  // Use flagridge-knowledge from monorepo for slice level check:
   const slice = run(
     `node "${knowledgeCli}" slice --root "${knowledge}" --role ba --stage research --product demo`,
     root,
@@ -359,7 +359,7 @@ writeProject();
 
 // --- WBS Epic 2 remaining coverage (CLI / dataset / findings) ---
 
-const dataset = mkdtempSync(join(tmpdir(), "praxis-know-fixture-"));
+const dataset = mkdtempSync(join(tmpdir(), "flagridge-know-fixture-"));
 // Neutral example corpus written here: the product ships no company rules, and the CLI is exercised on this one.
 write(
   join(dataset, "company/rules/task-schema.md"),
@@ -419,7 +419,7 @@ write(
 
 // 2.2.2 — malformed frontmatter reports missing/invalid fields
 {
-  const badRoot = mkdtempSync(join(tmpdir(), "praxis-know-bad-fm-"));
+  const badRoot = mkdtempSync(join(tmpdir(), "flagridge-know-bad-fm-"));
   write(
     join(badRoot, "company/rules/broken.md"),
     ["---", "title: no-id-or-roles", "---", "", "x", ""].join("\n"),
@@ -436,7 +436,7 @@ write(
 
 // 2.3.2 — unmatched role/stage → empty + explicit message
 {
-  const emptyRoot = mkdtempSync(join(tmpdir(), "praxis-know-empty-"));
+  const emptyRoot = mkdtempSync(join(tmpdir(), "flagridge-know-empty-"));
   mkdirSync(join(emptyRoot, "company/rules"), { recursive: true });
   writeRule(join(emptyRoot, "company/rules"), "ba-only", ["ba"], ["research"]);
   const slice = run(
@@ -484,7 +484,7 @@ write(
     if (!prec[k] || !String(prec[k]).trim()) fail(`precedent missing ${k}`);
   }
 
-  const malRoot = mkdtempSync(join(tmpdir(), "praxis-know-mal-prec-"));
+  const malRoot = mkdtempSync(join(tmpdir(), "flagridge-know-mal-prec-"));
   write(
     join(malRoot, "company/precedents/broken.md"),
     [

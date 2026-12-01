@@ -6,7 +6,7 @@ import { join } from "node:path";
 /**
  * Project-supplied code (a Quality adapter, a module named in checks.json) is repository content: an agent can write it. It
  * must never run inside the Runtime process, which holds the operator's credentials, the review-page tokens and the
- * approval machinery. It runs in its own Node process with a scrubbed environment (no PRAXIS_*, no tokens, a throw-away
+ * approval machinery. It runs in its own Node process with a scrubbed environment (no FLAGRIDGE_*, no tokens, a throw-away
  * HOME), a time limit and a size limit, and returns JSON. It is still the user's own project code running as the user: it can
  * touch files and the network like any test run; what it cannot do any more is read the Runtime's secrets or tamper with the
  * Runtime's memory.
@@ -16,7 +16,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 const input = JSON.parse(readFileSync(0, "utf8"));
-const out = (value) => { process.stdout.write("\n__PRAXIS_RESULT__" + JSON.stringify(value) + "\n", () => process.exit(0)); };
+const out = (value) => { process.stdout.write("\n__FLAGRIDGE_RESULT__" + JSON.stringify(value) + "\n", () => process.exit(0)); };
 function safeFile(root, relative) {
   if (typeof relative !== "string" || !relative || relative.includes("\0") || isAbsolute(relative) || relative.split(/[/\\]/).includes("..")) throw new Error("UNSAFE_PATH");
   const realRoot = realpathSync(resolve(root));
@@ -68,7 +68,7 @@ export function scrubbedEnv(home: string): NodeJS.ProcessEnv {
 }
 
 export async function runIsolated<T = unknown>(input: IsolatedInput): Promise<T> {
-  const home = mkdtempSync(join(tmpdir(), "praxis-project-code-"));
+  const home = mkdtempSync(join(tmpdir(), "flagridge-project-code-"));
   try {
     return await new Promise<T>((done, fail) => {
       const child = spawn(process.execPath, ["--input-type=module", "-e", RUNNER], { cwd: input.cwd, env: scrubbedEnv(home), stdio: ["pipe", "pipe", "pipe"] });
@@ -92,10 +92,10 @@ export async function runIsolated<T = unknown>(input: IsolatedInput): Promise<T>
       });
       child.on("close", () => {
         clearTimeout(timer);
-        const marker = stdout.lastIndexOf("__PRAXIS_RESULT__");
+        const marker = stdout.lastIndexOf("__FLAGRIDGE_RESULT__");
         if (marker < 0) return fail(new Error(`PROJECT_CODE_FAILED: ${(stderr || stdout).trim().slice(-600) || "no result"}`));
         try {
-          const parsed = JSON.parse(stdout.slice(marker + "__PRAXIS_RESULT__".length).trim()) as { ok: boolean; result?: T; error?: string };
+          const parsed = JSON.parse(stdout.slice(marker + "__FLAGRIDGE_RESULT__".length).trim()) as { ok: boolean; result?: T; error?: string };
           if (!parsed.ok) return fail(new Error(parsed.error ?? "PROJECT_CODE_FAILED"));
           done(parsed.result as T);
         } catch {

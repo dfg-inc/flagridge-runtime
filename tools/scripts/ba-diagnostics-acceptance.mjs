@@ -95,15 +95,15 @@ ${body}
   );
 }
 
-if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
+if (rebuild || !existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
   console.log("building plugin artifacts…");
   buildAllPluginArtifacts(mirror);
 }
-if (!existsSync(join(mirror, "plugins/ba/bin/praxis-ba.cjs"))) {
-  fail("packed BA missing bin/praxis-ba.cjs");
+if (!existsSync(join(mirror, "plugins/ba/bin/flagridge-ba.cjs"))) {
+  fail("packed BA missing bin/flagridge-ba.cjs");
 }
 
-const packBase = mkdtempSync(join(tmpdir(), "praxis-ba-diag-pack-"));
+const packBase = mkdtempSync(join(tmpdir(), "flagridge-ba-diag-pack-"));
 const dest = join(packBase, "ba");
 cpSync(join(mirror, "plugins/ba"), dest, { recursive: true });
 const pack = run("npm pack", dest);
@@ -111,14 +111,14 @@ if (!pack.ok) fail(`npm pack ba: ${pack.stderr}`);
 const tgz = readdirSync(dest).find((f) => f.endsWith(".tgz"));
 if (!tgz) fail("no ba tgz");
 
-const consumer = mkdtempSync(join(tmpdir(), "praxis-ba-diag-"));
-write(join(consumer, "package.json"), JSON.stringify({ name: "praxis-ba-diag", private: true }));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-ba-diag-"));
+write(join(consumer, "package.json"), JSON.stringify({ name: "flagridge-ba-diag", private: true }));
 const install = run(`npm install "${join(dest, tgz)}"`, consumer);
 if (!install.ok) fail(`npm install failed:\n${install.stderr}`);
 
-const cli = join(consumer, "node_modules/@praxis/ba/bin/praxis-ba.cjs");
-const templates = join(consumer, "node_modules/@praxis/ba/templates/layer");
-if (!existsSync(cli)) fail("installed praxis-ba.cjs missing");
+const cli = join(consumer, "node_modules/@flagridge/ba/bin/flagridge-ba.cjs");
+const templates = join(consumer, "node_modules/@flagridge/ba/templates/layer");
+if (!existsSync(cli)) fail("installed flagridge-ba.cjs missing");
 if (!existsSync(templates)) fail("packed templates/layer missing");
 
 const proven = [];

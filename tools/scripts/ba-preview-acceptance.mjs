@@ -20,12 +20,12 @@ const built = spawnSync("npm run build --workspaces --if-present", {
 });
 if ((built.status ?? 1) !== 0) fail(`build failed\n${built.stderr || built.stdout}`);
 
-const { baPreviewOp } = await import("@praxis/cli/operations");
+const { baPreviewOp } = await import("@flagridge/cli/operations");
 const { createCanonicalMock, seedCanonicalJira, writeCanonicalRepo } = await import("./preview-fixture.mjs");
 
 const { fetchImpl } = createCanonicalMock();
 const seeded = await seedCanonicalJira(fetchImpl);
-const repo = mkdtempSync(join(tmpdir(), "praxis-accept-ba-preview-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-accept-ba-preview-"));
 writeCanonicalRepo(repo);
 
 const started = Date.now();

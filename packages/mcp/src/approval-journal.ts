@@ -10,7 +10,7 @@ import {
   readDecisionJournal,
   type JournalFinding,
   type ObservedRoundTrip,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 import { minAnswerMs } from "./approval-channel.js";
 import { diagnosticsPath } from "./diagnostics-log.js";
 
@@ -88,7 +88,7 @@ export async function amendJournal(repo: string, confirmation: string | undefine
     {
       action: "amend-decision-journal",
       kind: "development_action",
-      summary: `Append ${audit.toAmend.length} correction(s) to the Praxis decision journal`,
+      summary: `Append ${audit.toAmend.length} correction(s) to the Flagridge decision journal`,
       description: [
         `Journal: ${audit.path}`,
         "Each correction is a new line naming the entry it corrects. No existing line is changed or removed.",
@@ -100,6 +100,6 @@ export async function amendJournal(repo: string, confirmation: string | undefine
     { confirmation, repo },
   );
   // obtainUserApproval threw unless the client's dialog approved exactly this list; the journal is outside the repository
-  const result = appendDecisionAmendments(repo, audit.toAmend, `praxis-runtime ${version} (approval-journal audit)`, new Date(), approvalLabels(approval.channel, approval.decidedBy));
+  const result = appendDecisionAmendments(repo, audit.toAmend, `flagridge-runtime ${version} (approval-journal audit)`, new Date(), approvalLabels(approval.channel, approval.decidedBy));
   return { ...journalAudit(repo), appended: result.appended, skipped: result.skipped };
 }

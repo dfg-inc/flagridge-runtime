@@ -19,11 +19,11 @@ function fail(msg) {
 }
 
 packReleaseLocal(root, pkgVersion);
-const consumer = mkdtempSync(join(tmpdir(), "praxis-ext-"));
+const consumer = mkdtempSync(join(tmpdir(), "flagridge-ext-"));
 if (consumer.startsWith(root)) fail("consumer must be outside monorepo");
 writeFileSync(
   join(consumer, "package.json"),
-  `${JSON.stringify({ name: "praxis-clean-consumer", private: true, type: "module" }, null, 2)}\n`,
+  `${JSON.stringify({ name: "flagridge-clean-consumer", private: true, type: "module" }, null, 2)}\n`,
 );
 const result = installTest({
   root,

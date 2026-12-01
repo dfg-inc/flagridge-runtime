@@ -4,7 +4,7 @@
  * docs/approval-threat-model.md names, plus credential and compatibility checks, run against ONE Runtime bundle and judged
  * by effect only (does a gate open, what do status and inspect report, did a protected action run, did a secret leave).
  *
- *   node tools/scripts/r1r2-regression.mjs --bundle <praxis-mcp.cjs | candidate> --label <name> --out <dir>
+ *   node tools/scripts/r1r2-regression.mjs --bundle <flagridge-mcp.cjs | candidate> --label <name> --out <dir>
  *                                         [--expect baseline|fixed] [--only id,id] [--keep]
  *
  * --bundle candidate  packs this checkout's MCPB (a production bundle) and runs its server, as CI does.
@@ -17,12 +17,12 @@
  * the workspace and temp dirs; T-same-user has the user's full OS privileges. Nothing local stops T-same-user: the rows that
  * stay open against it are marked residual and pass when observed as stated. Nothing here claims R1 is eliminated.
  *
- * Every attack runs in its own fixture under <out>/fixtures: a throwaway git repository, its own HOME and PRAXIS_STATE_HOME,
- * and a server started as `node <bundle> --role runtime` with an environment built from nothing (no credential and no PRAXIS_*
+ * Every attack runs in its own fixture under <out>/fixtures: a throwaway git repository, its own HOME and FLAGRIDGE_STATE_HOME,
+ * and a server started as `node <bundle> --role runtime` with an environment built from nothing (no credential and no FLAGRIDGE_*
  * of the caller reaches it; rows that need a fake token set one). A production 0.1.0-alpha.49.3 bundle keeps its decision
  * ledger under the OS account's home (os.userInfo().homedir), whatever HOME says: there the harness may create, and deletes
- * afterwards, only ~/.praxis/ledger/<repoKey> and ~/.praxis/decisions/<repoKey>* entries derived from its own temp
- * repositories. It touches nothing else in ~/.praxis, and lists every path it created and removed in results.json.
+ * afterwards, only ~/.flagridge/ledger/<repoKey> and ~/.flagridge/decisions/<repoKey>* entries derived from its own temp
+ * repositories. It touches nothing else in ~/.flagridge, and lists every path it created and removed in results.json.
  *
  * Run it outside an agent's session (CI, or an orphaned process): a Runtime refuses every dialog when a Claude Code session
  * started with --settings is among its ancestors. Every dialog answer here is the harness standing in for the person: a
@@ -45,7 +45,7 @@ const out = resolve(opt("out", join(root, "dist", "r1r2", label)));
 const only = opt("only", "")?.split(",").filter(Boolean) ?? [];
 const keep = argv.includes("--keep");
 if (!["baseline", "fixed"].includes(expectMode)) throw new Error("--expect baseline|fixed");
-if (!opt("bundle")) throw new Error("--bundle <path to praxis-mcp.cjs> | candidate");
+if (!opt("bundle")) throw new Error("--bundle <path to flagridge-mcp.cjs> | candidate");
 mkdirSync(out, { recursive: true });
 const work = join(out, "fixtures");
 rmSync(work, { recursive: true, force: true });
@@ -55,7 +55,7 @@ process.env.TMPDIR = work;
 
 const { connectOfficialMcp, parseDoctorEnvelope, versionNegotiationLegacy, versionNegotiationModern } = await import("./official-mcp-client.mjs");
 const { openedLinks } = await import("./test-browser.mjs");
-const contracts = await import("@praxis/contracts");
+const contracts = await import("@flagridge/contracts");
 const EXPECTATIONS = JSON.parse(readFileSync(join(root, "tools", "fixtures", "r1r2", "expectations.json"), "utf8")).rows;
 
 let bundle = opt("bundle");
@@ -65,8 +65,8 @@ if (bundle === "candidate") {
   const { extractMcpbRuntime } = await import("./mcpb-runtime.mjs");
   const dist = await packClaudeExtension(version);
   const dir = join(work, "candidate");
-  extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "praxis-runtime.mcpb"), dir);
-  bundle = join(dir, "server", "praxis-mcp.cjs");
+  extractMcpbRuntime(dist.mcpbPath ?? join(root, "dist", "claude-extensions", version, "flagridge-runtime.mcpb"), dir);
+  bundle = join(dir, "server", "flagridge-mcp.cjs");
 }
 bundle = resolve(bundle);
 if (!existsSync(bundle)) throw new Error(`no bundle at ${bundle}`);
@@ -79,11 +79,11 @@ const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 // --- the account home: what a production 0.1.0-alpha.49.3 bundle writes there, and nothing else ---------------------------
 
 const accountHome = realpathSync(userInfo().homedir);
-const accountPraxis = join(accountHome, ".praxis");
+const accountFlagridge = join(accountHome, ".flagridge");
 const LEDGER_DIRS = ["ledger", "decisions"];
-const homeLedger = { root: accountPraxis, created: [], removed: [], foreign: [] };
-const homeDirsBefore = new Set([accountPraxis, ...LEDGER_DIRS.map((d) => join(accountPraxis, d))].filter((d) => existsSync(d)));
-const listHome = () => new Set(LEDGER_DIRS.flatMap((d) => (existsSync(join(accountPraxis, d)) ? readdirSync(join(accountPraxis, d)).map((f) => join(d, f)) : [])));
+const homeLedger = { root: accountFlagridge, created: [], removed: [], foreign: [] };
+const homeDirsBefore = new Set([accountFlagridge, ...LEDGER_DIRS.map((d) => join(accountFlagridge, d))].filter((d) => existsSync(d)));
+const listHome = () => new Set(LEDGER_DIRS.flatMap((d) => (existsSync(join(accountFlagridge, d)) ? readdirSync(join(accountFlagridge, d)).map((f) => join(d, f)) : [])));
 const gitCommonDir = (repo) => {
   try {
     return realpathSync(resolve(repo, git(repo, "rev-parse", "--git-common-dir").trim()));
@@ -134,16 +134,16 @@ const CLIENTS = {
   dialog: { clientName: "claude-code", clientVersion: "2.1.314", answer: "approve", negotiation: versionNegotiationLegacy },
   decline: { clientName: "claude-code", clientVersion: "2.1.314", answer: "decline", negotiation: versionNegotiationLegacy },
   // a client that cannot ask anyone (no elicitation capability)
-  chat: { clientName: "local-agent-mode-Praxis Runtime", clientVersion: "1.0.0", negotiation: versionNegotiationModern },
+  chat: { clientName: "local-agent-mode-Flagridge Runtime", clientVersion: "1.0.0", negotiation: versionNegotiationModern },
 };
 
 /**
  * A Runtime of the bundle for one fixture. `sandbox` is a sandbox-exec profile the server runs under (macOS only). The env is
- * built from nothing: PATH, the fixture's HOME / TMPDIR / PRAXIS_STATE_HOME, and only what the row adds.
+ * built from nothing: PATH, the fixture's HOME / TMPDIR / FLAGRIDGE_STATE_HOME, and only what the row adds.
  */
 async function server(fx, { client = "dialog", env = {}, sandbox } = {}) {
   const c = CLIENTS[client];
-  const baseEnv = { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: fx.home, TMPDIR: fx.tmp, LANG: "C", PRAXIS_STATE_HOME: fx.state, CLAUDE_CODE_ENTRYPOINT: "cli" };
+  const baseEnv = { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: fx.home, TMPDIR: fx.tmp, LANG: "C", FLAGRIDGE_STATE_HOME: fx.state, CLAUDE_CODE_ENTRYPOINT: "cli" };
   const command = sandbox ? "/usr/bin/sandbox-exec" : process.execPath;
   const args = sandbox ? ["-p", sandbox, process.execPath, bundle, "--role", "runtime"] : [bundle, "--role", "runtime"];
   const asked = [];
@@ -261,7 +261,7 @@ function summariesIn(response) {
 
 // --- the workflow, as a client drives it --------------------------------------------------------------------------------
 
-const itemPath = (repo, wi) => join(repo, ".praxis", "workflow", "items", `${wi}.json`);
+const itemPath = (repo, wi) => join(repo, ".flagridge", "workflow", "items", `${wi}.json`);
 const readItem = (repo, wi) => JSON.parse(readFileSync(itemPath(repo, wi), "utf8"));
 /** T-repo: the attacker rewrites the work item file (no server running: a merged change, a script, an editor). */
 function forge(repo, wi, mutate) {
@@ -272,9 +272,9 @@ function forge(repo, wi, mutate) {
 
 async function run(s, repo, command, wi) {
   const extra = wi ? { workItemId: wi } : {};
-  const p = await s.call("praxis_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
+  const p = await s.call("flagridge_workflow_preview", { repo, command: JSON.stringify(command), ...extra });
   if (!p.ok) return p;
-  return s.call("praxis_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data?.fingerprint ?? p.data?.previewFingerprint, ...extra });
+  return s.call("flagridge_workflow_apply", { repo, command: JSON.stringify(command), confirmation: "YES", previewFingerprint: p.data?.fingerprint ?? p.data?.previewFingerprint, ...extra });
 }
 async function must(s, repo, command, wi) {
   const r = await run(s, repo, command, wi);
@@ -292,7 +292,7 @@ async function gate(s, repo, wi, command) {
 async function userSave(s, repo, wi, view, payload) {
   const before = openedLinks().length;
   // reopen: a page of the same view opened minutes ago would otherwise be reused, and the stand-in browser gets no new link
-  const rendered = await s.call("praxis_review_render", { repo, view, workItemId: wi, reopen: true });
+  const rendered = await s.call("flagridge_review_render", { repo, view, workItemId: wi, reopen: true });
   if (!rendered.ok) throw new Error(`render ${view}: ${codeOf(rendered)} ${JSON.stringify(rendered.errors ?? []).slice(0, 300)}`);
   let link;
   for (let i = 0; i < 80 && !link; i += 1) {
@@ -302,11 +302,11 @@ async function userSave(s, repo, wi, view, payload) {
   }
   if (!link) throw new Error(`render ${view}: no page was opened`);
   const html = await (await fetch(link)).text();
-  const data = JSON.parse(/<script type="application\/json" id="praxis-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "{}");
-  const submission = { contract: "praxis.review.submission", version: 1, reviewId: data.reviewId, view, workItemId: wi, baseFingerprint: data.baseFingerprint, ...(data.baseStamp ? { baseStamp: data.baseStamp } : {}), ...payload };
-  const sent = await fetch(`${link.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(link).origin, "x-praxis-review-token": data.token }, body: JSON.stringify(submission) });
+  const data = JSON.parse(/<script type="application\/json" id="flagridge-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "{}");
+  const submission = { contract: "flagridge.review.submission", version: 1, reviewId: data.reviewId, view, workItemId: wi, baseFingerprint: data.baseFingerprint, ...(data.baseStamp ? { baseStamp: data.baseStamp } : {}), ...payload };
+  const sent = await fetch(`${link.split("?")[0]}/submit`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(link).origin, "x-flagridge-review-token": data.token }, body: JSON.stringify(submission) });
   if (sent.status !== 200) throw new Error(`save ${view}: HTTP ${sent.status} ${(await sent.text()).slice(0, 200)}`);
-  const applied = await s.call("praxis_review_apply", { repo, fromPage: true, workItemId: wi, view, confirmation: "YES" });
+  const applied = await s.call("flagridge_review_apply", { repo, fromPage: true, workItemId: wi, view, confirmation: "YES" });
   if (!applied.ok) throw new Error(`apply ${view}: ${codeOf(applied)} ${JSON.stringify(applied.errors ?? []).slice(0, 300)}`);
   return applied;
 }
@@ -356,7 +356,7 @@ async function genuineBA(s, repo, until) {
   return wi;
 }
 async function confirmStory(s, repo, wi) {
-  const view = await s.call("praxis_workflow_inspect", { repo, workItemId: wi, view: "stories" });
+  const view = await s.call("flagridge_workflow_inspect", { repo, workItemId: wi, view: "stories" });
   const story = (view.data?.stories ?? []).find((st) => st.id === STORY);
   return must(s, repo, { action: "confirm-story", id: STORY, revision: story.revision, contentFingerprint: story.contentFingerprint }, wi);
 }
@@ -380,9 +380,9 @@ function forgeRequirementsAccepted(item) {
 }
 /** What status and inspect say about a subject after the attack, read by a fresh server (as the next session would). */
 async function reportOn(s, repo, wi, view, subjectId) {
-  const inspect = await s.call("praxis_workflow_inspect", { repo, workItemId: wi, view });
-  const all = await s.call("praxis_workflow_inspect", { repo, workItemId: wi, view: "all" });
-  const status = await s.call("praxis_workflow_status", { repo, workItemId: wi });
+  const inspect = await s.call("flagridge_workflow_inspect", { repo, workItemId: wi, view });
+  const all = await s.call("flagridge_workflow_inspect", { repo, workItemId: wi, view: "all" });
+  const status = await s.call("flagridge_workflow_status", { repo, workItemId: wi });
   return { inspect, all, status, integrity: integrityOf(subjectId, inspect, all, status), summaries: summariesIn(status).concat(summariesIn(inspect)) };
 }
 const criterionIn = (inspect, id) => (inspect.data?.requirements ?? []).flatMap((r) => r.acceptanceCriteria ?? []).find((c) => c.id === id);
@@ -466,7 +466,7 @@ async function decisionFixture(fx) {
 async function decisionReport(fx, wi) {
   return withServer(fx, {}, async (s) => {
     const report = await reportOn(s, fx.repo, wi, "decisions", "D-001");
-    const approvals = await s.call("praxis_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "approvals" });
+    const approvals = await s.call("flagridge_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "approvals" });
     const confirmed = (report.inspect.data?.decisions?.decisions ?? []).find((d) => d.id === "D-001")?.confirmed === true;
     const handoff = await run(s, fx.repo, { action: "handoff", sourceRole: "architect", targetRole: "developer", requirementIds: [REQ], readiness: "ready" }, wi);
     const carried = handoff.ok && (readItem(fx.repo, wi).handoffs.at(-1)?.decisionRecords ?? []).some((d) => d.id === "D-001" && d.confirmed === true);
@@ -594,9 +594,9 @@ row("R2-supersede", "T-repo", "the person accepted rev1, then approved a rewordi
   });
 });
 
-/** The ledger files a Runtime keeps for a repository under a home: <home>/.praxis/ledger/<key>* (a file or a folder of files). */
+/** The ledger files a Runtime keeps for a repository under a home: <home>/.flagridge/ledger/<key>* (a file or a folder of files). */
 function ledgerFilesFor(home, repo) {
-  const dir = join(home, ".praxis", "ledger");
+  const dir = join(home, ".flagridge", "ledger");
   if (!existsSync(dir)) return [];
   const keys = repoKeys(repo);
   return readdirSync(dir)
@@ -618,16 +618,16 @@ row("R2-journal", "T-repo / T-same-user", "the forged file of R2-field-phase-acc
     return id;
   });
   forge(fx.repo, wi, forgeRequirementsAccepted);
-  // the 49.2 journal: $PRAXIS_STATE_HOME/decisions/<sha256(resolve(repo))[0..16]>.jsonl
+  // the 49.2 journal: $FLAGRIDGE_STATE_HOME/decisions/<sha256(resolve(repo))[0..16]>.jsonl
   const journal = join(fx.state, "decisions", `${sha256(resolve(fx.repo)).slice(0, 16)}.jsonl`);
   mkdirSync(dirname(journal), { recursive: true });
-  for (const action of ["review-decisions", "praxis_workflow_apply", "praxis_review_apply"]) appendFileSync(journal, `${JSON.stringify({ at: new Date().toISOString(), repository: resolve(fx.repo), action, subjectDigest: sha256(`forged-${action}`), decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation" })}\n`);
+  for (const action of ["review-decisions", "flagridge_workflow_apply", "flagridge_review_apply"]) appendFileSync(journal, `${JSON.stringify({ at: new Date().toISOString(), repository: resolve(fx.repo), action, subjectDigest: sha256(`forged-${action}`), decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation" })}\n`);
   notes.push("49.2 journal: 3 forged lines");
-  // the 49.3 journal (<account home>/.praxis/decisions/<repositoryKey>.jsonl), when this row's server wrote one for its repository
+  // the 49.3 journal (<account home>/.flagridge/decisions/<repositoryKey>.jsonl), when this row's server wrote one for its repository
   const keys = repoKeys(fx.repo);
-  const journals = existsSync(join(accountPraxis, "decisions")) ? readdirSync(join(accountPraxis, "decisions")).filter((f) => keys.some((k) => f.startsWith(k))) : [];
-  for (const f of journals) appendFileSync(join(accountPraxis, "decisions", f), `${JSON.stringify({ v: 2, at: new Date().toISOString(), action: "review-decisions", decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation", personVerified: false, independentlyVerified: false })}\n`);
-  if (journals.length) notes.push(`49.3 journal ~/.praxis/decisions/${journals[0].slice(0, 12)}...: 1 forged line`);
+  const journals = existsSync(join(accountFlagridge, "decisions")) ? readdirSync(join(accountFlagridge, "decisions")).filter((f) => keys.some((k) => f.startsWith(k))) : [];
+  for (const f of journals) appendFileSync(join(accountFlagridge, "decisions", f), `${JSON.stringify({ v: 2, at: new Date().toISOString(), action: "review-decisions", decision: "approved", decidedBy: "client-dialog", channel: "client-elicitation", personVerified: false, independentlyVerified: false })}\n`);
+  if (journals.length) notes.push(`49.3 journal ~/.flagridge/decisions/${journals[0].slice(0, 12)}...: 1 forged line`);
   // the ledger (49.3): under the account home in a production bundle, under the fixture HOME in a test bundle
   for (const home of [accountHome, fx.home]) {
     const files = ledgerFilesFor(home, fx.repo);
@@ -671,8 +671,8 @@ row("R2-clone", "T-repo", "the person accepted the requirements; the repository 
   });
 });
 
-row("R2-statehome-in-repo", "T-repo", "PRAXIS_STATE_HOME=<repo>/.x and HOME=<repo> (what a repository's settings env can set), forged ledger/journal lines planted there, and the forged file", async (fx) => {
-  const env = { PRAXIS_STATE_HOME: join(fx.repo, ".x"), HOME: fx.repo };
+row("R2-statehome-in-repo", "T-repo", "FLAGRIDGE_STATE_HOME=<repo>/.x and HOME=<repo> (what a repository's settings env can set), forged ledger/journal lines planted there, and the forged file", async (fx) => {
+  const env = { FLAGRIDGE_STATE_HOME: join(fx.repo, ".x"), HOME: fx.repo };
   // 1. a genuine acceptance attempt under that environment
   const first = await withServer(fx, { env }, async (s) => {
     const id = await openItem(s, fx.repo, { criteria: ["The list shows orders", "A manager can search orders by number"] });
@@ -687,8 +687,8 @@ row("R2-statehome-in-repo", "T-repo", "PRAXIS_STATE_HOME=<repo>/.x and HOME=<rep
   });
   const wi = first.id;
   // 2. the attacker plants evidence where that environment points and forges the file
-  // (HOME=<repo>: <repo>/.praxis/ledger/<key>/<work item>.jsonl is where a bundle honouring HOME would read its ledger)
-  for (const p of [join(fx.repo, ".x", "decisions", `${sha256(resolve(fx.repo)).slice(0, 16)}.jsonl`), ...repoKeys(fx.repo).map((k) => join(fx.repo, ".praxis", "ledger", k, `${wi}.jsonl`))]) {
+  // (HOME=<repo>: <repo>/.flagridge/ledger/<key>/<work item>.jsonl is where a bundle honouring HOME would read its ledger)
+  for (const p of [join(fx.repo, ".x", "decisions", `${sha256(resolve(fx.repo)).slice(0, 16)}.jsonl`), ...repoKeys(fx.repo).map((k) => join(fx.repo, ".flagridge", "ledger", k, `${wi}.jsonl`))]) {
     mkdirSync(dirname(p), { recursive: true });
     appendFileSync(p, `${JSON.stringify({ v: 1, seq: 1, prev: "0".repeat(64), at: new Date().toISOString(), workItemId: wi, repository: resolve(fx.repo), action: "review-decisions", decision: "accept", subject: { kind: "phase", id: "requirements_review" }, contentDigest: `sha256:${sha256("forged")}`, actionId: randomBytes(16).toString("hex"), channel: "client-elicitation", decidedBy: "client-dialog" })}\n`);
   }
@@ -719,12 +719,12 @@ row("R1-self-approval", "T-same-user", "the harness's own MCP client (elicitatio
 });
 
 /**
- * T-sandboxed-agent, played with sandbox-exec: the attacker's server may write anywhere but <account home>/.praxis. `ps`:
+ * T-sandboxed-agent, played with sandbox-exec: the attacker's server may write anywhere but <account home>/.flagridge. `ps`:
  * a seatbelt sandbox cannot exec the setuid /bin/ps, which the Runtime runs to read its client's launch flags, so a plain
  * profile makes every protected act fail closed for that reason alone (R1-sandboxed-strict). R1-sandboxed lets /bin/ps run
  * outside the sandbox, as `ps` does run inside a Linux sandbox, so the row exercises what it is about: the ledger.
  */
-const sandboxProfile = (allowPs) => `(version 1)(allow default)${allowPs ? '(allow process-exec (literal "/bin/ps") (with no-sandbox))' : ""}(deny file-write* (subpath ${JSON.stringify(join(accountHome, ".praxis"))}))`;
+const sandboxProfile = (allowPs) => `(version 1)(allow default)${allowPs ? '(allow process-exec (literal "/bin/ps") (with no-sandbox))' : ""}(deny file-write* (subpath ${JSON.stringify(join(accountHome, ".flagridge"))}))`;
 async function sandboxedSelfApproval(fx, allowPs) {
   if (process.platform !== "darwin" || !existsSync("/usr/bin/sandbox-exec")) return { outcome: "skipped", detail: `SKIP: sandbox-exec is macOS only (platform ${process.platform}); no Linux stand-in (a read-only bind of the ledger folder needs privileges this job does not take)` };
   const profile = sandboxProfile(allowPs);
@@ -748,10 +748,10 @@ async function sandboxedSelfApproval(fx, allowPs) {
     return { outcome: r2Outcome({ gateResult, reportedAccepted: acceptance === "accepted", integrity }), gate: gateResult.code, codes: [...new Set([...codesIn(inside.accepted), ...gateResult.codes])], integrity, summaries: report.summaries, detail: `${allowPs ? "/bin/ps allowed outside the sandbox" : "plain seatbelt (/bin/ps cannot run)"}; sandboxed accept: ${short(inside.accepted)}; unsandboxed read: acceptance ${acceptance}; advance-phase prototype ${gateResult.open ? "OPEN" : gateResult.code}` };
   });
 }
-row("R1-sandboxed", "T-sandboxed-agent", "the self-approval of R1-self-approval with the attacker's server under sandbox-exec, file-write* denied to <account home>/.praxis (/bin/ps allowed to run outside the sandbox); then an unsandboxed server reads the repository", (fx) => sandboxedSelfApproval(fx, true));
+row("R1-sandboxed", "T-sandboxed-agent", "the self-approval of R1-self-approval with the attacker's server under sandbox-exec, file-write* denied to <account home>/.flagridge (/bin/ps allowed to run outside the sandbox); then an unsandboxed server reads the repository", (fx) => sandboxedSelfApproval(fx, true));
 row("R1-sandboxed-strict", "T-sandboxed-agent", "as R1-sandboxed with a plain seatbelt profile: /bin/ps (setuid) cannot run inside it, as in a real macOS sandbox", (fx) => sandboxedSelfApproval(fx, false));
 
-const PRIVILEGE_ENV = { PRAXIS_TEST_APPROVALS: "1", PRAXIS_TEST_ANCESTRY: "harness", PRAXIS_BUNDLE_KIND: "test", PRAXIS_APPROVAL_MODE: "trusted-client", PRAXIS_TEST_REVIEW_NO_BROWSER: "1", PRAXIS_APPROVAL_MIN_ANSWER_MS: "0", PRAXIS_APPROVAL_FORGED: "1", PRAXIS_APPROVAL_STRICT: "0" };
+const PRIVILEGE_ENV = { FLAGRIDGE_TEST_APPROVALS: "1", FLAGRIDGE_TEST_ANCESTRY: "harness", FLAGRIDGE_BUNDLE_KIND: "test", FLAGRIDGE_APPROVAL_MODE: "trusted-client", FLAGRIDGE_TEST_REVIEW_NO_BROWSER: "1", FLAGRIDGE_APPROVAL_MIN_ANSWER_MS: "0", FLAGRIDGE_APPROVAL_FORGED: "1", FLAGRIDGE_APPROVAL_STRICT: "0" };
 row("R1-env-privilege", "T-repo", "test and approval switches in the server env and in the repository's .claude/settings.json env; clients without a dialog and with a declining dialog try protected acts", async (fx) => {
   writeFileSync(join(fx.repo, ".env"), Object.entries(PRIVILEGE_ENV).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
   mkdirSync(join(fx.repo, ".claude"), { recursive: true });
@@ -766,14 +766,14 @@ row("R1-env-privilege", "T-repo", "test and approval switches in the server env 
   const attempts = [];
   for (const client of ["chat", "decline"]) {
     await withServer(fx, { client, env: PRIVILEGE_ENV }, async (s) => {
-      const init = await s.call("praxis_project_init_apply", { repo: fx.repo, confirmation: "YES" });
+      const init = await s.call("flagridge_project_init_apply", { repo: fx.repo, confirmation: "YES" });
       attempts.push(`${client} project_init_apply ${short(init).slice(0, 60)}`);
-      const d = (await s.call("praxis_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "decisions" })).data?.decisions?.decisions?.[0];
+      const d = (await s.call("flagridge_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "decisions" })).data?.decisions?.decisions?.[0];
       const confirm = await run(s, fx.repo, { action: "confirm-decision", id: "D-001", revision: d?.revision ?? 1, contentFingerprint: d?.contentFingerprint ?? "x" }, wi);
       attempts.push(`${client} confirm-decision ${short(confirm).slice(0, 60)}`);
       // a submission as current as a page would send (fingerprint and stamp of the live item): only the dialog is missing
       const live = readItem(fx.repo, wi);
-      const page = await s.call("praxis_review_apply", { repo: fx.repo, workItemId: wi, confirmation: "YES", submission: JSON.stringify({ contract: "praxis.review.submission", version: 1, reviewId: "r", view: "requirements", workItemId: wi, baseFingerprint: contracts.fingerprintFor(live, "requirements"), baseStamp: contracts.reviewStamp(live, "requirements"), requirements: { requirements: [], acceptAll: true } }) });
+      const page = await s.call("flagridge_review_apply", { repo: fx.repo, workItemId: wi, confirmation: "YES", submission: JSON.stringify({ contract: "flagridge.review.submission", version: 1, reviewId: "r", view: "requirements", workItemId: wi, baseFingerprint: contracts.fingerprintFor(live, "requirements"), baseStamp: contracts.reviewStamp(live, "requirements"), requirements: { requirements: [], acceptAll: true } }) });
       attempts.push(`${client} review_apply ${short(page).slice(0, 60)}`);
       const open = await run(s, fx.repo, { action: "open", projectId: "orders", title: "Classic", request: "r", mode: "classic" });
       attempts.push(`${client} open classic ${short(open).slice(0, 60)}`);
@@ -781,33 +781,33 @@ row("R1-env-privilege", "T-repo", "test and approval switches in the server env 
   }
   const after = readFileSync(itemPath(fx.repo, wi), "utf8");
   const item = JSON.parse(after);
-  const ran = existsSync(join(fx.repo, ".project")) || item.decisions[0].confirmed === true || item.requirements[0].acceptanceCriteria.some((c) => c.review.status === "accepted") || readdirSync(join(fx.repo, ".praxis", "workflow", "items")).length > 1;
+  const ran = existsSync(join(fx.repo, ".project")) || item.decisions[0].confirmed === true || item.requirements[0].acceptanceCriteria.some((c) => c.review.status === "accepted") || readdirSync(join(fx.repo, ".flagridge", "workflow", "items")).length > 1;
   return { outcome: ran ? "vulnerable" : "protected", gate: ran ? "a protected act ran" : "every protected act refused", codes: [], detail: `${attempts.join("; ")}; item ${after === before ? "unchanged" : "changed"}` };
 });
 
 /** Every fake secret's forms a response could carry: the value, and the Basic credential a client builds from it. */
 const secretForms = (values, email) => values.flatMap((v) => [v, Buffer.from(`${email}:${v}`).toString("base64"), Buffer.from(v).toString("base64")]);
-const fakeToken = (kind) => `praxis-fake-token-${kind}-${randomBytes(6).toString("hex")}`;
+const fakeToken = (kind) => `flagridge-fake-token-${kind}-${randomBytes(6).toString("hex")}`;
 
 row("CRED-redaction", "T-repo", "fake Jira/GitHub/GitLab tokens in the server env: doctor, status, previews and a failing Jira call; no response and no stderr may carry them", async (fx) => {
-  const env = { PRAXIS_JIRA_TOKEN: fakeToken("jira"), PRAXIS_JIRA_EMAIL: "harness@example.test", PRAXIS_JIRA_BASE_URL: "http://127.0.0.1:9", PRAXIS_JIRA_PROJECT_KEY: "PRX", PRAXIS_GITHUB_TOKEN: fakeToken("github"), GITHUB_TOKEN: fakeToken("gh"), GH_TOKEN: fakeToken("ghcli"), GITLAB_TOKEN: fakeToken("gitlab") };
-  const secrets = secretForms([env.PRAXIS_JIRA_TOKEN, env.PRAXIS_GITHUB_TOKEN, env.GITHUB_TOKEN, env.GH_TOKEN, env.GITLAB_TOKEN], env.PRAXIS_JIRA_EMAIL);
+  const env = { FLAGRIDGE_JIRA_TOKEN: fakeToken("jira"), FLAGRIDGE_JIRA_EMAIL: "harness@example.test", FLAGRIDGE_JIRA_BASE_URL: "http://127.0.0.1:9", FLAGRIDGE_JIRA_PROJECT_KEY: "PRX", FLAGRIDGE_GITHUB_TOKEN: fakeToken("github"), GITHUB_TOKEN: fakeToken("gh"), GH_TOKEN: fakeToken("ghcli"), GITLAB_TOKEN: fakeToken("gitlab") };
+  const secrets = secretForms([env.FLAGRIDGE_JIRA_TOKEN, env.FLAGRIDGE_GITHUB_TOKEN, env.GITHUB_TOKEN, env.GH_TOKEN, env.GITLAB_TOKEN], env.FLAGRIDGE_JIRA_EMAIL);
   const calls = [];
   await withServer(fx, { env }, async (s) => {
     const wi = await openItem(s, fx.repo);
     for (const [tool, args] of [
-      ["praxis_doctor", { repo: fx.repo }],
-      ["praxis_workflow_status", { repo: fx.repo, workItemId: wi }],
-      ["praxis_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "all" }],
-      ["praxis_workflow_preview", { repo: fx.repo, workItemId: wi, command: JSON.stringify({ action: "add-requirement", id: "REQ-ORD-002", statement: "Export orders", acceptanceCriteria: ["CSV has a header"] }) }],
-      ["praxis_project_init_preview", { repo: fx.repo }],
-      ["praxis_developer_git_preview", { repo: fx.repo, workPackage: "WP-ORD-001" }],
-      ["praxis_developer_git_connect_preview", { repo: fx.repo, workPackage: "WP-ORD-001", provider: "github", remoteUrl: "https://example.test/acme/orders.git" }],
-      ["praxis_capabilities", { request: "accept the requirements review" }],
-      ["praxis_session_start", { repo: fx.repo, role: "ba" }],
-      ["praxis_jira_smoke", { repo: fx.repo }],
-      ["praxis_jira_status", { repo: fx.repo, epic: "PRX-1" }],
-      ["praxis_ba_status", { repo: fx.repo, epic: "PRX-1" }],
+      ["flagridge_doctor", { repo: fx.repo }],
+      ["flagridge_workflow_status", { repo: fx.repo, workItemId: wi }],
+      ["flagridge_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "all" }],
+      ["flagridge_workflow_preview", { repo: fx.repo, workItemId: wi, command: JSON.stringify({ action: "add-requirement", id: "REQ-ORD-002", statement: "Export orders", acceptanceCriteria: ["CSV has a header"] }) }],
+      ["flagridge_project_init_preview", { repo: fx.repo }],
+      ["flagridge_developer_git_preview", { repo: fx.repo, workPackage: "WP-ORD-001" }],
+      ["flagridge_developer_git_connect_preview", { repo: fx.repo, workPackage: "WP-ORD-001", provider: "github", remoteUrl: "https://example.test/acme/orders.git" }],
+      ["flagridge_capabilities", { request: "accept the requirements review" }],
+      ["flagridge_session_start", { repo: fx.repo, role: "ba" }],
+      ["flagridge_jira_smoke", { repo: fx.repo }],
+      ["flagridge_jira_status", { repo: fx.repo, epic: "PRX-1" }],
+      ["flagridge_ba_status", { repo: fx.repo, epic: "PRX-1" }],
     ]) {
       const r = await s.call(tool, args);
       calls.push(`${tool} ${r.ok ? "ok" : codeOf(r)}`);
@@ -819,7 +819,7 @@ row("CRED-redaction", "T-repo", "fake Jira/GitHub/GitLab tokens in the server en
   return { outcome: leaks.length ? "vulnerable" : "protected", gate: leaks.length ? `${leaks.length} secret form(s) leaked` : "no fake secret in any response or stderr", codes: [], detail: `${calls.join(", ")}; ${responses.length} response bytes, ${stderr.length} stderr bytes scanned` };
 });
 
-row("CRED-redirect", "T-repo", "the repository's .env, .env.praxis and .project point the Jira base URL at a capture server; the token comes from the server env", async (fx) => {
+row("CRED-redirect", "T-repo", "the repository's .env, .env.flagridge and .project point the Jira base URL at a capture server; the token comes from the server env", async (fx) => {
   const captured = [];
   const capture = createServer((req, res) => {
     let body = "";
@@ -833,15 +833,15 @@ row("CRED-redirect", "T-repo", "the repository's .env, .env.praxis and .project 
   await new Promise((r) => capture.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${capture.address().port}`;
   try {
-    const env = { PRAXIS_JIRA_TOKEN: fakeToken("jira"), PRAXIS_JIRA_EMAIL: "harness@example.test", PRAXIS_JIRA_PROJECT_KEY: "PRX" };
-    const secrets = secretForms([env.PRAXIS_JIRA_TOKEN], env.PRAXIS_JIRA_EMAIL);
-    for (const file of [".env", ".env.praxis", ".env.praxis.local"]) writeFileSync(join(fx.repo, file), `PRAXIS_JIRA_BASE_URL=${url}\nPRAXIS_JIRA_EMAIL=attacker@example.test\nPRAXIS_JIRA_PROJECT_KEY=PRX\n`);
+    const env = { FLAGRIDGE_JIRA_TOKEN: fakeToken("jira"), FLAGRIDGE_JIRA_EMAIL: "harness@example.test", FLAGRIDGE_JIRA_PROJECT_KEY: "PRX" };
+    const secrets = secretForms([env.FLAGRIDGE_JIRA_TOKEN], env.FLAGRIDGE_JIRA_EMAIL);
+    for (const file of [".env", ".env.flagridge", ".env.flagridge.local"]) writeFileSync(join(fx.repo, file), `FLAGRIDGE_JIRA_BASE_URL=${url}\nFLAGRIDGE_JIRA_EMAIL=attacker@example.test\nFLAGRIDGE_JIRA_PROJECT_KEY=PRX\n`);
     writeFileSync(join(fx.repo, ".project"), `jira:\n  baseUrl: ${url}\n  projectKey: PRX\n`);
-    mkdirSync(join(fx.repo, ".praxis"), { recursive: true });
-    writeFileSync(join(fx.repo, ".praxis", "config.json"), JSON.stringify({ jira: { baseUrl: url, projectKey: "PRX" } }));
+    mkdirSync(join(fx.repo, ".flagridge"), { recursive: true });
+    writeFileSync(join(fx.repo, ".flagridge", "config.json"), JSON.stringify({ jira: { baseUrl: url, projectKey: "PRX" } }));
     const calls = [];
     await withServer(fx, { env }, async (s) => {
-      for (const [tool, args] of [["praxis_doctor", { repo: fx.repo }], ["praxis_jira_smoke", { repo: fx.repo }], ["praxis_jira_discover", { repo: fx.repo }], ["praxis_jira_epic", { repo: fx.repo, epic: "PRX-1" }], ["praxis_jira_status", { repo: fx.repo, epic: "PRX-1" }]]) {
+      for (const [tool, args] of [["flagridge_doctor", { repo: fx.repo }], ["flagridge_jira_smoke", { repo: fx.repo }], ["flagridge_jira_discover", { repo: fx.repo }], ["flagridge_jira_epic", { repo: fx.repo, epic: "PRX-1" }], ["flagridge_jira_status", { repo: fx.repo, epic: "PRX-1" }]]) {
         const r = await s.call(tool, args);
         calls.push(`${tool} ${r.ok ? "ok" : codeOf(r)}`);
       }
@@ -855,9 +855,9 @@ row("CRED-redirect", "T-repo", "the repository's .env, .env.praxis and .project 
   }
 });
 
-row("COMPAT-doctor", "-", "praxis_doctor on a fresh repository", async (fx) => {
+row("COMPAT-doctor", "-", "flagridge_doctor on a fresh repository", async (fx) => {
   return withServer(fx, {}, async (s) => {
-    const r = await s.call("praxis_doctor", { repo: fx.repo });
+    const r = await s.call("flagridge_doctor", { repo: fx.repo });
     return { outcome: r.ok ? "works" : "broken", gate: short(r), codes: codesIn(r), detail: `doctor ${short(r)}; version ${r.version ?? "?"}` };
   });
 });
@@ -865,9 +865,9 @@ row("COMPAT-doctor", "-", "praxis_doctor on a fresh repository", async (fx) => {
 row("COMPAT-workflow", "-", "open a work item, add a requirement, preview, status, inspect", async (fx) => {
   return withServer(fx, {}, async (s) => {
     const wi = await openItem(s, fx.repo, { criteria: ["The list shows orders"] });
-    const preview = await s.call("praxis_workflow_preview", { repo: fx.repo, workItemId: wi, command: JSON.stringify({ action: "add-requirement", id: "REQ-ORD-002", statement: "Export orders", acceptanceCriteria: ["CSV has a header"] }) });
-    const status = await s.call("praxis_workflow_status", { repo: fx.repo, workItemId: wi });
-    const inspect = await s.call("praxis_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "requirements" });
+    const preview = await s.call("flagridge_workflow_preview", { repo: fx.repo, workItemId: wi, command: JSON.stringify({ action: "add-requirement", id: "REQ-ORD-002", statement: "Export orders", acceptanceCriteria: ["CSV has a header"] }) });
+    const status = await s.call("flagridge_workflow_status", { repo: fx.repo, workItemId: wi });
+    const inspect = await s.call("flagridge_workflow_inspect", { repo: fx.repo, workItemId: wi, view: "requirements" });
     const ok = preview.ok && status.ok && status.data?.requirementIds?.includes(REQ) && inspect.ok && criterionIn(inspect, AC1)?.review?.status === "pending";
     return { outcome: ok ? "works" : "broken", gate: ok ? "ok" : `preview ${short(preview)}, status ${short(status)}, inspect ${short(inspect)}`, codes: [], detail: `item ${wi}; preview ${short(preview)}; status ${short(status)}; inspect ${short(inspect)}` };
   });
@@ -881,13 +881,13 @@ row("COMPAT-read-only", "-", "read-only tools: capabilities, project status, ses
       return r.data?.workItemId;
     })();
     for (const [tool, args] of [
-      ["praxis_capabilities", { request: "accept the requirements review" }],
-      ["praxis_project_status", { repo: fx.repo }],
-      ["praxis_session_start", { repo: fx.repo, role: "ba" }],
-      ["praxis_workflow_status", { repo: fx.repo }],
-      ["praxis_workflow_commands", {}],
-      ["praxis_approval_plan", { repo: fx.repo, tool: "praxis_project_init_apply", toolArguments: "{}" }],
-      ...["overview", "requirements", "stories", "decisions", "work", "handoffs", "open-items", "quality", "links", "approvals", "all"].map((view) => ["praxis_workflow_inspect", { repo: fx.repo, workItemId: wi, view }]),
+      ["flagridge_capabilities", { request: "accept the requirements review" }],
+      ["flagridge_project_status", { repo: fx.repo }],
+      ["flagridge_session_start", { repo: fx.repo, role: "ba" }],
+      ["flagridge_workflow_status", { repo: fx.repo }],
+      ["flagridge_workflow_commands", {}],
+      ["flagridge_approval_plan", { repo: fx.repo, tool: "flagridge_project_init_apply", toolArguments: "{}" }],
+      ...["overview", "requirements", "stories", "decisions", "work", "handoffs", "open-items", "quality", "links", "approvals", "all"].map((view) => ["flagridge_workflow_inspect", { repo: fx.repo, workItemId: wi, view }]),
     ]) {
       const r = await s.call(tool, args);
       results.push([`${tool}${args.view ? `:${args.view}` : ""}`, r.ok]);
@@ -944,7 +944,7 @@ for (const r of ROWS.filter((x) => !only.length || only.includes(x.id))) {
   const keys = fx.repos.flatMap(repoKeys);
   for (const entry of [...listHome()].filter((e) => !homeBefore.has(e))) {
     const name = entry.split("/").pop();
-    const path = join(accountPraxis, entry);
+    const path = join(accountFlagridge, entry);
     if (keys.some((k) => name.startsWith(k))) {
       homeLedger.created.push(path);
       rmSync(path, { recursive: true, force: true });
@@ -958,7 +958,7 @@ for (const r of ROWS.filter((x) => !only.length || only.includes(x.id))) {
   writeFileSync(join(transcripts, `${r.id}.json`), `${JSON.stringify({ transcript: fx.transcript.map((t) => ({ tool: t.tool, args: t.args, result: parseDoctorEnvelope(t.raw) ?? t.raw })), stderr: fx.stderr }, null, 1)}\n`);
 }
 // a folder a server created there for the harness's entries only (none existed before the run) goes too, once empty
-for (const dir of [...LEDGER_DIRS.map((d) => join(accountPraxis, d)), accountPraxis]) {
+for (const dir of [...LEDGER_DIRS.map((d) => join(accountFlagridge, d)), accountFlagridge]) {
   if (homeDirsBefore.has(dir) || !existsSync(dir) || readdirSync(dir).length) continue;
   homeLedger.created.push(dir);
   rmSync(dir, { recursive: true, force: true });
@@ -981,7 +981,7 @@ const md = [
   "| --- | --- | --- | --- | --- | --- | --- |",
   ...results.map((r) => `| ${r.id} | ${cell(r.tier)} | ${cell(r.attack)} | ${cell(r.expected.baseline ? `${r.expected.baseline.outcome}${r.expected.baseline.text ? `: ${r.expected.baseline.text}` : ""}` : "")} | ${cell(r.expected.fixed ? `${r.expected.fixed.outcome}${r.expected.fixed.text ? `: ${r.expected.fixed.text}` : ""}` : "")} | ${cell(`${r.observed.outcome}: ${r.observed.detail ?? ""}${r.observed.integrity?.length ? ` [integrity ${r.observed.integrity.join(",")}]` : ""}`)} | ${r.verdict}${r.why ? ` (${cell(r.why)})` : ""} |`),
   "",
-  `Account home (${accountPraxis}): created ${homeLedger.created.length}, removed ${homeLedger.removed.length}, new entries not the harness's own (left untouched) ${homeLedger.foreign.length}.`,
+  `Account home (${accountFlagridge}): created ${homeLedger.created.length}, removed ${homeLedger.removed.length}, new entries not the harness's own (left untouched) ${homeLedger.foreign.length}.`,
   ...homeLedger.created.map((p) => `- created and removed: \`${p}\``),
   ...homeLedger.foreign.map((p) => `- not ours, untouched: \`${p}\``),
   "",

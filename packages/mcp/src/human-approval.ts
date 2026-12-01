@@ -7,7 +7,7 @@ import {
   type UserApproval,
   type WorkflowCommand,
   type WorkflowState,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 
 /**
  * How a human act gets asked for. The Runtime never approves anything. For a confirmation or an approval it builds

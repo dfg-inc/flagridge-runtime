@@ -4,12 +4,12 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { ApprovalError, logDecision, subjectDigest, USER_APPROVAL_TTL_MS, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@praxis/contracts";
+import { ApprovalError, logDecision, subjectDigest, USER_APPROVAL_TTL_MS, type ApprovalRequest, type AskAnswer, type UserApprovalChannel } from "@flagridge/contracts";
 import { approvalSettings, testSource } from "./approval-settings.js";
 
 /**
- * The Praxis approval page: TEST SOURCE ONLY. A shipped Runtime never uses it for anything: approvalSettings().page is false
- * whenever PRAXIS_BUNDLE_KIND is "production" (a constant in every shipped bundle), whatever the environment, a repository
+ * The Flagridge approval page: TEST SOURCE ONLY. A shipped Runtime never uses it for anything: approvalSettings().page is false
+ * whenever FLAGRIDGE_BUNDLE_KIND is "production" (a constant in every shipped bundle), whatever the environment, a repository
  * or the account's files say, so Claude Desktop Chat and the Code tab get protected actions refused, not a page
  * (docs/approval-threat-model.md). The mechanism is kept, and exercised by the unit tests, for a future approval authority
  * that would live outside the user's computer; served from the user's own computer it cannot be one, for the reasons below.
@@ -21,9 +21,9 @@ import { approvalSettings, testSource } from "./approval-settings.js";
  *
  * What the agent can and cannot do:
  *  - The page's link carries a secret. It goes from the Runtime to the browser (through a short-lived file only the user can
- *    read) and never into a tool result, so the agent cannot open or click the page through Praxis's tools. Results carry
+ *    read) and never into a tool result, so the agent cannot open or click the page through Flagridge's tools. Results carry
  *    only the request id.
- *  - A decision binds one action, the digest of its subject (what Praxis will act on) and the digest of the exact text the
+ *  - A decision binds one action, the digest of its subject (what Flagridge will act on) and the digest of the exact text the
  *    person read (the same text a dialog would show). A changed plan, or changed text, is another request: the old
  *    decision does not apply to it, and the user is asked again.
  *  - A decision is used once (the first call to take it; any other call waiting on the same click asks anew), within
@@ -33,7 +33,7 @@ import { approvalSettings, testSource } from "./approval-settings.js";
  *
  * Why it is not shipped: it is not independent of a program running as the user (T-same-user, and T-sandboxed-agent with
  * a browser tool). A browser-automation tool connected to the browser that shows the page (Claude in Chrome) can click it,
- * and a shell on the same account can read the short-lived link file or Praxis's own files. Praxis cannot detect either. A
+ * and a shell on the same account can read the short-lived link file or Flagridge's own files. Flagridge cannot detect either. A
  * click is labelled "approval-page" with personVerified: false and independentlyVerified: false, never "client-ui".
  */
 
@@ -149,11 +149,11 @@ function notOpenable(res: ServerResponse, reused: boolean, status?: string): voi
   const decided = status && status !== "pending" ? ` It has already been <strong>${escapeHtml(status)}</strong> there.` : "";
   const why = reused
     ? `<h1>This approval page was already opened somewhere else</h1><p><strong>Its link works once, and it has been used.</strong>${decided} If you did not open it yourself a moment ago, something else on this computer did: do not approve anything for this request, and tell Claude to stop. Otherwise, use the tab where it opened.</p>`
-    : `<h1>This approval link does not open here</h1><p>An approval page opens only in the browser tab Praxis opened for you, for ten minutes. If you closed that tab or the time ran out, ask Claude to apply the action again: Praxis opens a new page. Nothing was approved or rejected.</p>`;
-  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Praxis approval</title><style>${STYLE}</style><body>${why}</body>`);
+    : `<h1>This approval link does not open here</h1><p>An approval page opens only in the browser tab Flagridge opened for you, for ten minutes. If you closed that tab or the time ran out, ask Claude to apply the action again: Flagridge opens a new page. Nothing was approved or rejected.</p>`;
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flagridge approval</title><style>${STYLE}</style><body>${why}</body>`);
 }
 
-const cookieName = (id: string): string => `praxis_approval_${id}`;
+const cookieName = (id: string): string => `flagridge_approval_${id}`;
 function cookieOf(req: IncomingMessage, id: string): string | undefined {
   for (const part of String(req.headers.cookie ?? "").split(";")) {
     const [name, ...value] = part.trim().split("=");
@@ -165,10 +165,10 @@ function cookieOf(req: IncomingMessage, id: string): string | undefined {
 function renderPage(request: PageRequest, saveToken: string): { html: string; nonce: string } {
   const nonce = randomBytes(12).toString("base64");
   const decided = request.status !== "pending";
-  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Praxis approval</title><style>${STYLE}</style>
-<body><p class="meta">Praxis approval request ${escapeHtml(request.id)}${request.client ? ` &middot; asked through ${escapeHtml(request.client)}` : ""}</p>
+  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flagridge approval</title><style>${STYLE}</style>
+<body><p class="meta">Flagridge approval request ${escapeHtml(request.id)}${request.client ? ` &middot; asked through ${escapeHtml(request.client)}` : ""}</p>
 <h1>${escapeHtml(request.summary)}</h1>
-<p>Praxis will run exactly the action below only if you approve it here. Nothing has run yet.</p>
+<p>Flagridge will run exactly the action below only if you approve it here. Nothing has run yet.</p>
 <pre id="text">${escapeHtml(request.text)}</pre>
 <p class="meta">Digest of exactly the text above ${escapeHtml(subjectDigest(request.text))}${request.repo ? `<br>Repository ${escapeHtml(request.repo)}` : ""}<br>This page stops accepting a decision at <span id="until"></span>.</p>
 <p>Only you should press these buttons. If you did not ask Claude for this, choose Reject.</p>
@@ -185,10 +185,10 @@ function done(text){a.disabled=r.disabled=true;out.textContent=text}
 if(decided||Date.now()>until)done(out.textContent||"This request has expired. Ask Claude to apply the action again.");
 else if(wait>0){a.disabled=r.disabled=true;setTimeout(function(){a.disabled=r.disabled=false},wait)}
 function send(decision){a.disabled=r.disabled=true;out.textContent="Recording...";
-fetch(location.pathname+"/decision",{method:"POST",headers:{"content-type":"application/json","x-praxis-approval-token":token},body:JSON.stringify({decision:decision,reason:document.getElementById("reason").value})})
+fetch(location.pathname+"/decision",{method:"POST",headers:{"content-type":"application/json","x-flagridge-approval-token":token},body:JSON.stringify({decision:decision,reason:document.getElementById("reason").value})})
 .then(function(res){return res.json().then(function(b){return{ok:res.ok,b:b}})})
-.then(function(x){if(x.ok)done(decision==="approve"?"Approved. Praxis runs exactly this action; you can close this tab and return to Claude.":"Rejected. Nothing runs; you can close this tab and return to Claude.");else done("Not recorded: "+(x.b&&x.b.error||"unknown error"))})
-.catch(function(){done("Not recorded: Praxis is no longer running. Ask Claude to apply the action again.")})}
+.then(function(x){if(x.ok)done(decision==="approve"?"Approved. Flagridge runs exactly this action; you can close this tab and return to Claude.":"Rejected. Nothing runs; you can close this tab and return to Claude.");else done("Not recorded: "+(x.b&&x.b.error||"unknown error"))})
+.catch(function(){done("Not recorded: Flagridge is no longer running. Ask Claude to apply the action again.")})}
 a.addEventListener("click",function(){send("approve")});r.addEventListener("click",function(){send("reject")});
 })();</script></body></html>`;
   return { html: body, nonce };
@@ -267,7 +267,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (req.method === "POST" && match[2]) {
-    const presented = String(req.headers["x-praxis-approval-token"] ?? "");
+    const presented = String(req.headers["x-flagridge-approval-token"] ?? "");
     if (![...request.saveTokens].some((token) => safeEqual(presented, token))) return json(res, 403, { error: "bad token" });
     // a browser always sends Origin on a fetch POST; one without it, or from another page, did not come from this page
     const origin = req.headers.origin;
@@ -288,7 +288,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (request.status !== "pending" || !requests.has(request.id)) return json(res, 409, { error: `already ${request.status}` });
     if (Date.now() > request.expiresAt) return json(res, 410, { error: "this request has expired; ask Claude to apply the action again" });
     if (![...request.saveTokens].some((token) => safeEqual(presented, token))) return json(res, 403, { error: "bad token" });
-    // a link used twice: Praxis cannot tell which opener is the person, so an Approve from either is not taken
+    // a link used twice: Flagridge cannot tell which opener is the person, so an Approve from either is not taken
     if (request.reusedAt && parsed.decision === "approve") return json(res, 409, { error: "this page's link was used more than once, so only Reject is accepted; ask Claude to apply the action again for a new page" });
     const reason = typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason.trim().slice(0, 300) : undefined;
     request.status = parsed.decision === "approve" ? "approved" : "rejected";
@@ -339,7 +339,7 @@ export function stopApprovalPages(): void {
 
 /**
  * Opens the secret link in the user's browser, never through a shell and never in the process list: the link goes into a
- * short-lived file only the user can read, which the browser opens. PRAXIS_APPROVAL_BROWSER (an extension setting, never
+ * short-lived file only the user can read, which the browser opens. FLAGRIDGE_APPROVAL_BROWSER (an extension setting, never
  * read from a repository) names another browser app on macOS (open -a), or an executable that is handed that file.
  */
 export type PageOpener = (secretUrl: string) => Promise<boolean>;
@@ -348,12 +348,12 @@ export const openApprovalPage: PageOpener = async (secretUrl) => {
   const browser = approvalSettings().browser;
   if (!approvalPageOpener().honoured) return false;
   // a test run never opens a tab in the developer's own browser; a test that wants the page names its own opener
-  if ((process.env.PRAXIS_TEST_REVIEW_NO_BROWSER === "1" || process.env.PRAXIS_TEST_APPROVALS === "1") && !browser) return false;
-  const dir = mkdtempSync(join(tmpdir(), "praxis-approve-"));
+  if ((process.env.FLAGRIDGE_TEST_REVIEW_NO_BROWSER === "1" || process.env.FLAGRIDGE_TEST_APPROVALS === "1") && !browser) return false;
+  const dir = mkdtempSync(join(tmpdir(), "flagridge-approve-"));
   chmodSync(dir, 0o700);
   const page = join(dir, "open-approval.html");
   const safe = secretUrl.replace(/"/g, "&quot;");
-  writeFileSync(page, `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Opening Praxis approval</title><meta http-equiv="refresh" content="0;url=${safe}"><p>Opening the approval page... <a href="${safe}">continue</a></p>`, { mode: 0o600 });
+  writeFileSync(page, `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Opening Flagridge approval</title><meta http-equiv="refresh" content="0;url=${safe}"><p>Opening the approval page... <a href="${safe}">continue</a></p>`, { mode: 0o600 });
   setTimeout(() => rmSync(dir, { recursive: true, force: true }), 15_000).unref();
   let command: string;
   let args: string[];
@@ -510,7 +510,7 @@ export function approvalPageChannel(input: { repo?: string; client?: string; sig
         }
         throw new ApprovalError(
           "APPROVAL_PENDING",
-          `${request.summary} is waiting for the user's decision in the Praxis approval page (request ${live.id}), which Praxis opened in their browser. Nothing has run and nobody has decided. Tell the user to read the action there and choose Approve or Reject, then call this tool again with the same arguments: it runs the action only if they approved. Do not open, search for or click that page yourself.`,
+          `${request.summary} is waiting for the user's decision in the Flagridge approval page (request ${live.id}), which Flagridge opened in their browser. Nothing has run and nobody has decided. Tell the user to read the action there and choose Approve or Reject, then call this tool again with the same arguments: it runs the action only if they approved. Do not open, search for or click that page yourself.`,
           { executed: false, journaled: true, channel: "approval-page", approvalPage: pageRequestView(live.id) },
         );
       }

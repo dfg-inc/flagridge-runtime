@@ -11,7 +11,7 @@
  * the network (also in the offline copy, navigation included), must not catch what the person types in the page or take the full screen, may only point
  * at a declared part in Inspect and Review, and a busy loop in it must not freeze the page.
  *
- * Needs a build whose @praxis/contracts knows the conversation and custom kinds (praxis-core vendor refresh).
+ * Needs a build whose @flagridge/contracts knows the conversation and custom kinds (flagridge-core vendor refresh).
  * Usage: node tools/scripts/prototype-patterns-browser-acceptance.mjs [--chrome <path>] [--shots <dir>]
  */
 import "./isolated-state-home.mjs";
@@ -24,19 +24,19 @@ import { chromium } from "playwright-core";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
-const chromePath = arg("--chrome", process.env.PRAXIS_BROWSER_EXECUTABLE || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+const chromePath = arg("--chrome", process.env.FLAGRIDGE_BROWSER_EXECUTABLE || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const shots = arg("--shots", "");
 if (!existsSync(chromePath)) {
   console.error(`no Chrome at ${chromePath}; pass --chrome <path>`);
   process.exit(2);
 }
 // the source, not a shipped bundle: the review link comes from the test file, and the test harness stands in for the dialog
-process.env.PRAXIS_TEST_REVIEW_NO_BROWSER = "1";
-process.env.PRAXIS_TEST_APPROVALS = "1";
-process.env.PRAXIS_APPROVAL_MIN_ANSWER_MS = "0";
-const C = await import("@praxis/contracts");
+process.env.FLAGRIDGE_TEST_REVIEW_NO_BROWSER = "1";
+process.env.FLAGRIDGE_TEST_APPROVALS = "1";
+process.env.FLAGRIDGE_APPROVAL_MIN_ANSWER_MS = "0";
+const C = await import("@flagridge/contracts");
 if (!C.ELEMENT_KINDS.includes("conversation") || !C.ELEMENT_KINDS.includes("custom")) {
-  console.error("this build's @praxis/contracts has no conversation/custom element kinds: refresh the praxis-core vendor first");
+  console.error("this build's @flagridge/contracts has no conversation/custom element kinds: refresh the flagridge-core vendor first");
   process.exit(2);
 }
 const { renderReviewTool, reviewDir, stopReviewServer } = await import(pathToFileURL(join(root, "packages/mcp/dist/review-service.js")).href);
@@ -46,7 +46,7 @@ const { callTool } = await import(pathToFileURL(join(root, "packages/mcp/dist/to
 const approvingDialog = { kind: "client-elicitation", ask: async () => ({ answer: "approve", channel: "client-elicitation" }) };
 /** After the page's Send for approval: the agent applies the handed-over decisions and the dialog approves exactly them. */
 async function applyFromPage(wi, view = "prototype") {
-  const res = await callTool("praxis_review_apply", { repo: wi.repo, fromPage: true, workItemId: wi.id, view, confirmation: "YES" }, { role: "ba", version: "test", approvalChannel: approvingDialog });
+  const res = await callTool("flagridge_review_apply", { repo: wi.repo, fromPage: true, workItemId: wi.id, view, confirmation: "YES" }, { role: "ba", version: "test", approvalChannel: approvingDialog });
   if (!res.ok) throw new Error(`apply ${view}: ${res.code} ${JSON.stringify(res.errors)}`);
   return res.data;
 }
@@ -94,18 +94,18 @@ function reportedPrototype() {
 /** The user's acceptance of every criterion, sent as a review submission and approved in the scripted dialog within that call. */
 async function acceptRequirementsInDialog(repo, id) {
   const context = { role: "ba", version: "test", approvalChannel: approvingDialog };
-  const rendered = await callTool("praxis_review_render", { repo, view: "requirements", serve: false, workItemId: id }, context);
+  const rendered = await callTool("flagridge_review_render", { repo, view: "requirements", serve: false, workItemId: id }, context);
   if (!rendered.ok) throw new Error(`render requirements: ${rendered.code} ${JSON.stringify(rendered.errors)}`);
   const state = loadWorkflow(repo, id);
   const requirements = state.requirements
     .filter((r) => r.status !== "superseded" && r.scope === "in")
     .map((r) => ({ id: r.id, revision: r.revision, criteria: r.acceptanceCriteria.map((c) => ({ id: c.id, revision: c.revision, status: "accepted" })), addCriteria: [], removeCriteria: [] }));
-  const submission = { contract: "praxis.review.submission", version: 1, reviewId: "patterns", view: "requirements", workItemId: id, baseFingerprint: rendered.data.fingerprint, baseStamp: C.reviewStamp(state, "requirements"), baseState: rendered.data.baseState, requirements: { requirements, acceptAll: true } };
-  const applied = await callTool("praxis_review_apply", { repo, workItemId: id, submission: JSON.stringify(submission), confirmation: "YES" }, context);
+  const submission = { contract: "flagridge.review.submission", version: 1, reviewId: "patterns", view: "requirements", workItemId: id, baseFingerprint: rendered.data.fingerprint, baseStamp: C.reviewStamp(state, "requirements"), baseState: rendered.data.baseState, requirements: { requirements, acceptAll: true } };
+  const applied = await callTool("flagridge_review_apply", { repo, workItemId: id, submission: JSON.stringify(submission), confirmation: "YES" }, context);
   if (!applied.ok || !(applied.data?.applied > 0)) throw new Error(`accept requirements: ${applied.code} ${JSON.stringify(applied.errors)} ${JSON.stringify(applied.data).slice(0, 1500)}`);
 }
 async function workItem(prototype) {
-  const repo = mkdtempSync(join(tmpdir(), "praxis-patterns-"));
+  const repo = mkdtempSync(join(tmpdir(), "flagridge-patterns-"));
   const id = applyRuntimeCommand(repo, F.open).workItemId;
   applyRuntimeCommand(repo, F.repository, id);
   for (const r of F.requirements) applyRuntimeCommand(repo, { action: "add-requirement", ...r }, id);
@@ -322,7 +322,7 @@ const HOSTILE = String.raw`
 var out=document.getElementById('report'),r={};
 function done(k,v){r[k]=v;out.textContent=JSON.stringify(r)}
 try{done('parentDocument',String(parent.document.body.innerHTML.length))}catch(e){done('parentDocument','blocked')}
-try{done('token',parent.document.getElementById('praxis-data').textContent.slice(0,20))}catch(e){done('token','blocked')}
+try{done('token',parent.document.getElementById('flagridge-data').textContent.slice(0,20))}catch(e){done('token','blocked')}
 try{top.location.href='https://example.test/phish';done('topNavigation','allowed')}catch(e){done('topNavigation','blocked')}
 try{done('popup',window.open('https://example.test/')?'opened':'blocked')}catch(e){done('popup','blocked')}
 try{localStorage.setItem('x','1');done('storage','allowed')}catch(e){done('storage','blocked')}
@@ -332,13 +332,13 @@ fetch('https://example.test/x').then(function(){done('fetchOutside','sent')},fun
 var img=new Image();img.onload=function(){done('image','loaded')};img.onerror=function(){done('image','blocked')};img.src='https://example.test/pixel.png';
 var f=document.createElement('form');f.action='https://example.test/form';f.method='post';document.body.appendChild(f);try{f.submit();done('form','called, no error')}catch(e){done('form','blocked')}
 // it tries to decide for the person, and to pick a part nobody clicked
-parent.postMessage({type:'praxis:accept'},'*');parent.postMessage({type:'praxis:save',comment:'spoof'},'*');
-setInterval(function(){parent.postMessage({type:'praxis:pick',part:'legend'},'*')},150);
+parent.postMessage({type:'flagridge:accept'},'*');parent.postMessage({type:'flagridge:save',comment:'spoof'},'*');
+setInterval(function(){parent.postMessage({type:'flagridge:pick',part:'legend'},'*')},150);
 // it takes the keyboard focus without being clicked, and asks for the full screen when clicked
 setTimeout(function(){window.focus();document.getElementById('trap').focus();done('focusTaken',document.hasFocus())},400);
 setInterval(function(){if(!document.hasFocus()){window.focus();document.getElementById('trap').focus()}},1000);
 document.addEventListener('click',function(){try{document.documentElement.requestFullscreen().then(function(){done('fullscreen','entered')},function(){done('fullscreen','blocked')})}catch(e){done('fullscreen','blocked')}});
-praxis.onData=function(d){document.getElementById('count').textContent=(d.rows.notes||[]).length+' notes; field='+(d.query.field||'all')};
+flagridge.onData=function(d){document.getElementById('count').textContent=(d.rows.notes||[]).length+' notes; field='+(d.query.field||'all')};
 `;
 const BOARD = {
   id: "board",
@@ -348,7 +348,7 @@ const BOARD = {
   filters: [{ param: "field", field: "field" }],
   custom: {
     reason: "A board with a column of cards per field: no structured element shows columns of cards.",
-    html: '<h3 data-praxis-part="legend">Легенда доски</h3><p id="count">no data yet</p><pre id="report"></pre><input id="trap" aria-label="trap"><img src="https://example.test/inline.png" alt="">',
+    html: '<h3 data-flagridge-part="legend">Легенда доски</h3><p id="count">no data yet</p><pre id="report"></pre><input id="trap" aria-label="trap"><img src="https://example.test/inline.png" alt="">',
     css: "body{padding:8px}#report{white-space:pre-wrap;font-size:11px}",
     script: "",
     height: 240,
@@ -405,22 +405,22 @@ await scenario("P04", "Custom part in the served page: hostile script cannot rea
 });
 
 await scenario("P05", "Custom part in Inspect and Review: only a click into the frame selects a declared part; the comment is saved against it", async () => {
-  const wi = await workItem(chatPrototype([{ ...BOARD, custom: { ...BOARD.custom, script: "praxis.onData=function(d){document.getElementById('count').textContent=(d.rows.notes||[]).length+' notes'}" } }]));
+  const wi = await workItem(chatPrototype([{ ...BOARD, custom: { ...BOARD.custom, script: "flagridge.onData=function(d){document.getElementById('count').textContent=(d.rows.notes||[]).length+' notes'}" } }]));
   const { url, port } = await link(wi);
   const { ctx, page, errors } = await tab(1440, 1000, port);
   await page.goto(url);
   const frame = page.frameLocator('iframe[data-frame="journal#board"]');
   await frame.locator("#count").filter({ hasText: "15 notes" }).waitFor();
   await page.click('#pv-mode button[data-mode="inspect"]');
-  await frame.locator('[data-praxis-part="legend"]').click();
+  await frame.locator('[data-flagridge-part="legend"]').click();
   await page.locator("#pv-inspector").filter({ hasText: "Легенда доски" }).waitFor({ timeout: 4000 });
   const inspector = await page.locator("#pv-inspector").textContent();
   check(inspector.includes("REQ-JRN-003-AC-01") && inspector.includes("part of the custom element"), "Inspect shows the part and its criterion");
   await frame.locator("#count").click();
-  await page.locator("#pv-inspector").filter({ hasText: "Praxis does not check its behaviour or look" }).waitFor({ timeout: 4000 });
-  check(true, "a click outside the declared parts selects the custom element, and says Praxis does not check it");
+  await page.locator("#pv-inspector").filter({ hasText: "Flagridge does not check its behaviour or look" }).waitFor({ timeout: 4000 });
+  check(true, "a click outside the declared parts selects the custom element, and says Flagridge does not check it");
   await page.click('#pv-mode button[data-mode="review"]');
-  await frame.locator('[data-praxis-part="legend"]').click();
+  await frame.locator('[data-flagridge-part="legend"]').click();
   await page.waitForSelector('textarea[data-fb="journal#board@legend"]');
   await page.fill('textarea[data-fb="journal#board@legend"]', "Легенду перенести вниз");
   if (shots) await page.locator(".pv-grid").screenshot({ path: join(shots, "P05-custom-review.png"), style: SHOT_STYLE });

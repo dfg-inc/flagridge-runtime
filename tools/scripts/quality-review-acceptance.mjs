@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Quality Review acceptance (no live Jira, no live praxis-test mutation).
+ * Quality Review acceptance (no live Jira, no live flagridge-test mutation).
  * Official extracted MCPB client. Quality Service is the review engine.
  */
 import {
@@ -41,7 +41,7 @@ const {
   MCP_STARTUP_BUDGET_MS,
   versionNegotiationModern,
 } = await import("./official-mcp-client.mjs");
-const { stopQuality } = await import("../../node_modules/@praxis/cli/dist/quality-ensure.js");
+const { stopQuality } = await import("../../node_modules/@flagridge/cli/dist/quality-ensure.js");
 
 function envelopeFromTool(result) {
   return parseDoctorEnvelope(result);
@@ -76,7 +76,7 @@ function seedProduct(repo, opts = {}) {
     repo,
     "package.json",
     JSON.stringify({
-      name: "praxis-quality-fixture",
+      name: "flagridge-quality-fixture",
       type: "module",
       scripts: { test: opts.testScript ?? "node --test src/*.test.js" },
     }),
@@ -174,23 +174,23 @@ test('reset again', () => assert.equal(reset(), 0));
 
 await packClaudeExtension(version);
 const { mcpbPath } = await import("./mcpb-runtime.mjs").then((m) => m.ensurePackedExtension(root, version));
-const outside = mkdtempSync(join(tmpdir(), "praxis-qrev-mcpb-"));
-const unpack = join(outside, "praxis-runtime");
+const outside = mkdtempSync(join(tmpdir(), "flagridge-qrev-mcpb-"));
+const unpack = join(outside, "flagridge-runtime");
 mkdirSync(unpack, { recursive: true });
 const extracted = extractMcpbRuntime(mcpbPath, unpack);
 const proven = [];
 
-const repo = mkdtempSync(join(tmpdir(), "praxis-qrev-"));
+const repo = mkdtempSync(join(tmpdir(), "flagridge-qrev-"));
 mkdirSync(join(repo, ".git"), { recursive: true });
 seedProduct(repo);
-if (existsSync(join(repo, "node_modules", "@praxis"))) {
-  fail("B: consumer repo must not contain Praxis npm packages");
+if (existsSync(join(repo, "node_modules", "@flagridge"))) {
+  fail("B: consumer repo must not contain Flagridge npm packages");
 }
 
 const port = await freePort();
 const mcpEnv = {
   ...hostedCleanEnv(extracted.dest),
-  PRAXIS_QUALITY_PORT: String(port),
+  FLAGRIDGE_QUALITY_PORT: String(port),
 };
 
 async function withSession(fn) {
@@ -217,21 +217,21 @@ try {
     const listed = await session.client.listTools();
     const names = listed.tools.map((t) => t.name);
     for (const n of [
-      "praxis_quality_review",
-      "praxis_quality_apply_preview",
-      "praxis_quality_apply",
-      "praxis_quality_status",
+      "flagridge_quality_review",
+      "flagridge_quality_apply_preview",
+      "flagridge_quality_apply",
+      "flagridge_quality_status",
     ]) {
       if (!names.includes(n)) fail(`A: extracted MCPB missing ${n}`);
     }
     const ensureRaw = await session.client.callTool({
-      name: "praxis_quality_ensure",
+      name: "flagridge_quality_ensure",
       arguments: { repo },
     });
     const ensureEnv = envelopeFromTool(ensureRaw);
     if (!ensureEnv?.ok) fail(`C: ensure failed ${JSON.stringify(ensureEnv)}`);
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -250,11 +250,11 @@ try {
       fail(`I: test counts ${JSON.stringify(data.verification)}`);
     }
     if (data.verification?.passed === 99) fail("J: substituted Developer evidence counts");
-    if (!existsSync(join(repo, ".praxis-quality", "quality.sqlite"))) fail("E: sqlite missing");
+    if (!existsSync(join(repo, ".flagridge-quality", "quality.sqlite"))) fail("E: sqlite missing");
     if (!existsSync(join(repo, "design", WP, "qa", "quality-review.json"))) fail("F: local evidence missing");
     const firstId = data.reviewId;
     const againRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo },
     });
     const again = envelopeFromTool(againRaw);
@@ -266,7 +266,7 @@ try {
 
   await withSession(async (session) => {
     const statusRaw = await session.client.callTool({
-      name: "praxis_quality_status",
+      name: "flagridge_quality_status",
       arguments: { repo, workPackage: WP },
     });
     const status = envelopeFromTool(statusRaw);
@@ -280,13 +280,13 @@ try {
   stopQuality(repo);
   await withSession(async (session) => {
     const ensureRaw = await session.client.callTool({
-      name: "praxis_quality_ensure",
+      name: "flagridge_quality_ensure",
       arguments: { repo },
     });
     const ensureEnv = envelopeFromTool(ensureRaw);
     if (!ensureEnv?.ok) fail(`O: ensure after worker stop failed ${JSON.stringify(ensureEnv)}`);
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -294,13 +294,13 @@ try {
   });
   proven.push("O interrupted Quality worker safely restarted");
 
-  const failRepo = mkdtempSync(join(tmpdir(), "praxis-qrev-fail-"));
+  const failRepo = mkdtempSync(join(tmpdir(), "flagridge-qrev-fail-"));
   mkdirSync(join(failRepo, ".git"), { recursive: true });
   seedProduct(failRepo, { counter: "export function inc(n){ return n+1; }\n" });
   await withSession(async (session) => {
-    await session.client.callTool({ name: "praxis_quality_ensure", arguments: { repo: failRepo } });
+    await session.client.callTool({ name: "flagridge_quality_ensure", arguments: { repo: failRepo } });
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: failRepo },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -309,15 +309,15 @@ try {
   });
   stopQuality(failRepo);
 
-  const failTest = mkdtempSync(join(tmpdir(), "praxis-qrev-failtest-"));
+  const failTest = mkdtempSync(join(tmpdir(), "flagridge-qrev-failtest-"));
   mkdirSync(join(failTest, ".git"), { recursive: true });
   seedProduct(failTest, {
     testFile: `import test from 'node:test'; import assert from 'node:assert/strict'; test('boom', () => assert.equal(1, 2));\n`,
   });
   await withSession(async (session) => {
-    await session.client.callTool({ name: "praxis_quality_ensure", arguments: { repo: failTest } });
+    await session.client.callTool({ name: "flagridge_quality_ensure", arguments: { repo: failTest } });
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: failTest },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -325,13 +325,13 @@ try {
   });
   stopQuality(failTest);
 
-  const miss = mkdtempSync(join(tmpdir(), "praxis-qrev-miss-"));
+  const miss = mkdtempSync(join(tmpdir(), "flagridge-qrev-miss-"));
   mkdirSync(join(miss, ".git"), { recursive: true });
   seedProduct(miss, { omitEvidence: true });
   await withSession(async (session) => {
-    await session.client.callTool({ name: "praxis_quality_ensure", arguments: { repo: miss } });
+    await session.client.callTool({ name: "flagridge_quality_ensure", arguments: { repo: miss } });
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: miss },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -339,13 +339,13 @@ try {
   });
   stopQuality(miss);
 
-  const unsup = mkdtempSync(join(tmpdir(), "praxis-qrev-unsup-"));
+  const unsup = mkdtempSync(join(tmpdir(), "flagridge-qrev-unsup-"));
   mkdirSync(join(unsup, ".git"), { recursive: true });
   seedProduct(unsup, { acceptanceChecks: [{ type: "screenshot", file: "x.png" }] });
   await withSession(async (session) => {
-    await session.client.callTool({ name: "praxis_quality_ensure", arguments: { repo: unsup } });
+    await session.client.callTool({ name: "flagridge_quality_ensure", arguments: { repo: unsup } });
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: unsup },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -354,13 +354,13 @@ try {
   });
   stopQuality(unsup);
 
-  const malformed = mkdtempSync(join(tmpdir(), "praxis-qrev-bad-"));
+  const malformed = mkdtempSync(join(tmpdir(), "flagridge-qrev-bad-"));
   mkdirSync(join(malformed, ".git"), { recursive: true });
   seedProduct(malformed, { changeSpecRaw: "{not-json" });
   await withSession(async (session) => {
-    await session.client.callTool({ name: "praxis_quality_ensure", arguments: { repo: malformed } });
+    await session.client.callTool({ name: "flagridge_quality_ensure", arguments: { repo: malformed } });
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: malformed },
     });
     const review = envelopeFromTool(reviewRaw);
@@ -368,16 +368,16 @@ try {
   });
   stopQuality(malformed);
 
-  const dead = mkdtempSync(join(tmpdir(), "praxis-qrev-dead-"));
+  const dead = mkdtempSync(join(tmpdir(), "flagridge-qrev-dead-"));
   mkdirSync(join(dead, ".git"), { recursive: true });
   seedProduct(dead);
   await withSession(async (session) => {
     const reviewRaw = await session.client.callTool({
-      name: "praxis_quality_review",
+      name: "flagridge_quality_review",
       arguments: { workPackage: WP, repo: dead },
     });
     const review = envelopeFromTool(reviewRaw);
-    if (review?.ok && review?.data?.verdict === "PASSED" && process.env.PRAXIS_QUALITY_URL === "http://127.0.0.1:1") {
+    if (review?.ok && review?.data?.verdict === "PASSED" && process.env.FLAGRIDGE_QUALITY_URL === "http://127.0.0.1:1") {
       fail("failed-F: unavailable service PASSED");
     }
   });

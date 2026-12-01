@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Refresh the vendored Praxis Core packages from a local praxis-core checkout.
+ * Refresh the vendored Flagridge Core packages from a local flagridge-core checkout.
  *
- *   node tools/scripts/refresh-core-vendor.mjs --core ../praxis-core
+ *   node tools/scripts/refresh-core-vendor.mjs --core ../flagridge-core
  *
  * Packs Core with its own pack-core-vendor.mjs, copies the packages listed in
  * vendor/manifest.json, records the Core commit as `baseline`, rewrites the
@@ -33,21 +33,21 @@ function run(cmd, args, cwd) {
 
 const argv = process.argv.slice(2);
 const coreArg = argv[argv.indexOf("--core") + 1];
-if (!argv.includes("--core") || !coreArg) fail("usage: --core <path to praxis-core>");
+if (!argv.includes("--core") || !coreArg) fail("usage: --core <path to flagridge-core>");
 const core = resolve(coreArg);
-if (!existsSync(join(core, "tools/scripts/pack-core-vendor.mjs"))) fail(`not a praxis-core checkout: ${core}`);
+if (!existsSync(join(core, "tools/scripts/pack-core-vendor.mjs"))) fail(`not a flagridge-core checkout: ${core}`);
 
 const dirty = run("git", ["status", "--porcelain", "--untracked-files=no"], core);
-if (dirty) fail(`praxis-core has uncommitted changes; commit them first:\n${dirty}`);
+if (dirty) fail(`flagridge-core has uncommitted changes; commit them first:\n${dirty}`);
 const baseline = run("git", ["rev-parse", "HEAD"], core);
 
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const coreVersion = JSON.parse(readFileSync(join(core, "package.json"), "utf8")).version;
 if (coreVersion !== version) fail(`version mismatch: runtime ${version}, core ${coreVersion}`);
 
-console.log(`refresh-core-vendor: building praxis-core ${baseline.slice(0, 7)}`);
+console.log(`refresh-core-vendor: building flagridge-core ${baseline.slice(0, 7)}`);
 run("npm", ["run", "build"], core);
-const staged = mkdtempSync(join(tmpdir(), "praxis-core-vendor-"));
+const staged = mkdtempSync(join(tmpdir(), "flagridge-core-vendor-"));
 run(process.execPath, [join(core, "tools/scripts/pack-core-vendor.mjs"), staged], core);
 
 const manifestPath = join(root, "vendor", "manifest.json");
@@ -71,7 +71,7 @@ writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 const lockPath = join(root, "package-lock.json");
 const lock = JSON.parse(readFileSync(lockPath, "utf8"));
 for (const [key, entry] of Object.entries(lock.packages ?? {})) {
-  if (!key.startsWith("node_modules/@praxis/") || !entry.resolved?.startsWith("file:vendor/")) continue;
+  if (!key.startsWith("node_modules/@flagridge/") || !entry.resolved?.startsWith("file:vendor/")) continue;
   const tgz = join(root, entry.resolved.slice("file:".length));
   entry.integrity = `sha512-${createHash("sha512").update(readFileSync(tgz)).digest("base64")}`;
 }
@@ -79,9 +79,9 @@ writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
 
 run("npm", ["ci"], root);
 run("npm", ["run", "build"], root);
-const { bundlePraxisMcp } = await import("./mcp-bundle.mjs");
-await bundlePraxisMcp(join(root, "plugins/runtime/server/praxis-mcp.cjs"), version);
+const { bundleFlagridgeMcp } = await import("./mcp-bundle.mjs");
+await bundleFlagridgeMcp(join(root, "plugins/runtime/server/flagridge-mcp.cjs"), version);
 
 console.log(
-  JSON.stringify({ baseline, version, changed, bundle: "plugins/runtime/server/praxis-mcp.cjs" }, null, 2),
+  JSON.stringify({ baseline, version, changed, bundle: "plugins/runtime/server/flagridge-mcp.cjs" }, null, 2),
 );

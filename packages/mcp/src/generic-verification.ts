@@ -99,7 +99,7 @@ function safeFile(root: string, relative: string): string {
 }
 
 const PYTHON = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("praxis_target", sys.argv[1])
+spec = importlib.util.spec_from_file_location("flagridge_target", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 result = None
@@ -128,8 +128,8 @@ async function runSteps(root: string, modulePath: string, steps: CheckStep[]): P
 /** Checks scoped to one work item win over the repository-wide checks. */
 /** Checks scoped to one work item win over the repository-wide checks. */
 function readChecks(workflowRepo: string, workItemId?: string): { checks: Check[]; browser?: BrowserConfig } | undefined {
-  const scoped = workItemId ? join(workflowRepo, ".praxis", "quality", workItemId, "checks.json") : undefined;
-  const file = scoped && existsSync(scoped) ? scoped : join(workflowRepo, ".praxis", "quality", "checks.json");
+  const scoped = workItemId ? join(workflowRepo, ".flagridge", "quality", workItemId, "checks.json") : undefined;
+  const file = scoped && existsSync(scoped) ? scoped : join(workflowRepo, ".flagridge", "quality", "checks.json");
   if (!existsSync(file)) return undefined;
   const parsed = JSON.parse(readFileSync(file, "utf8")) as { checks?: Check[]; browser?: unknown };
   if (!Array.isArray(parsed.checks) || parsed.checks.length === 0) throw new Error("CHECKS_INVALID");
@@ -142,8 +142,8 @@ function readChecks(workflowRepo: string, workItemId?: string): { checks: Check[
 /** The directory the browser checks serve, as named in checks.json (nothing is validated or run). */
 export function browserServeRoot(workflowRepo: string, workItemId?: string): string | undefined {
   try {
-    const scoped = workItemId ? join(workflowRepo, ".praxis", "quality", workItemId, "checks.json") : undefined;
-    const file = scoped && existsSync(scoped) ? scoped : join(workflowRepo, ".praxis", "quality", "checks.json");
+    const scoped = workItemId ? join(workflowRepo, ".flagridge", "quality", workItemId, "checks.json") : undefined;
+    const file = scoped && existsSync(scoped) ? scoped : join(workflowRepo, ".flagridge", "quality", "checks.json");
     const root = (JSON.parse(readFileSync(file, "utf8")) as { browser?: { serve?: { root?: unknown } } }).browser?.serve?.root;
     return typeof root === "string" ? root : undefined;
   } catch {
@@ -422,7 +422,7 @@ export function inspectionPlan(input: {
     limitations: [
       "HOST_EDIT_UNAVAILABLE: no project checks or coding-agent patch were provided.",
       "Quality inspected the repository and did not apply a fix.",
-      "Add .praxis/quality/checks.json or a proposals/<serviceId>.json patch, then verify again.",
+      "Add .flagridge/quality/checks.json or a proposals/<serviceId>.json patch, then verify again.",
     ],
     plan: scenarios.map((scenario) => ({
       scenarioId: scenario.scenarioId,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { openLocalWorkflow, WorkflowStateSchema } from "@praxis/contracts";
+import { openLocalWorkflow, WorkflowStateSchema } from "@flagridge/contracts";
 import { channelForOpenClassic } from "./test-user-choice.js";
 import { callTool } from "./tools.js";
 import { readPersistedState, type McpEnvelope } from "./workflow-test-helpers.js";
@@ -13,7 +13,7 @@ const VERSION = "test";
 const here = dirname(fileURLToPath(import.meta.url));
 
 function repoDir(): string {
-  return mkdtempSync(join(tmpdir(), "praxis-mwi-"));
+  return mkdtempSync(join(tmpdir(), "flagridge-mwi-"));
 }
 
 async function call(tool: string, repo: string, role: string, args: Record<string, unknown>): Promise<McpEnvelope> {
@@ -23,10 +23,10 @@ async function call(tool: string, repo: string, role: string, args: Record<strin
 /** Real MCP preview then apply with a scoped host approval bound to the preview fingerprint. */
 async function step(repo: string, role: string, command: object, workItemId?: string): Promise<McpEnvelope> {
   const extra = workItemId ? { workItemId } : {};
-  const previewed = await call("praxis_workflow_preview", repo, role, { command: JSON.stringify(command), ...extra });
+  const previewed = await call("flagridge_workflow_preview", repo, role, { command: JSON.stringify(command), ...extra });
   expect(previewed.ok, JSON.stringify(previewed.errors)).toBe(true);
   const fingerprint = previewed.data.fingerprint as string;
-  const applied = await call("praxis_workflow_apply", repo, role, {
+  const applied = await call("flagridge_workflow_apply", repo, role, {
     command: JSON.stringify(command),
     confirmation: "YES",
     previewFingerprint: fingerprint,
@@ -59,7 +59,7 @@ describe("several work items in one repository (through MCP tools)", () => {
     // Original defect: the second open returned the first item's workflowId with duplicate:true.
     expect(second.data.duplicate).toBe(false);
     expect(second.data.workItemId).not.toBe(first.data.workItemId);
-    const status = await call("praxis_workflow_status", repo, "ba", {});
+    const status = await call("flagridge_workflow_status", repo, "ba", {});
     expect(status.data.workItems.map((item: { workItemId: string }) => item.workItemId)).toEqual([
       first.data.workItemId,
       second.data.workItemId,
@@ -77,7 +77,7 @@ describe("several work items in one repository (through MCP tools)", () => {
     expect(reopened.data.duplicate).toBe(true);
     expect(reopened.data.workItemId).toBe("WI-SAME-TITLE-001");
     expect(reopened.data.currentWorkItemId).toBe("WI-SAME-TITLE-001");
-    const status = await call("praxis_workflow_status", repo, "ba", {});
+    const status = await call("flagridge_workflow_status", repo, "ba", {});
     expect(status.data.workItems).toHaveLength(2);
   });
 
@@ -103,7 +103,7 @@ describe("several work items in one repository (through MCP tools)", () => {
     expect(stateA.handoffs).toHaveLength(1);
     expect(stateB.requirements.map((r) => r.id)).toEqual(["REQ-MWI-902"]);
     expect(stateB.handoffs).toHaveLength(0);
-    const statusA = await call("praxis_workflow_status", repo, "ba", { workItemId: a });
+    const statusA = await call("flagridge_workflow_status", repo, "ba", { workItemId: a });
     expect(statusA.data.requirementIds).toEqual(["REQ-MWI-901"]);
   });
 
@@ -111,13 +111,13 @@ describe("several work items in one repository (through MCP tools)", () => {
     const repo = repoDir();
     await step(repo, "ba", open("Only item"));
     const command = JSON.stringify(requirement("REQ-MWI-903", "x"));
-    const unknown = await call("praxis_workflow_preview", repo, "ba", { command, workItemId: "WI-NOPE-001" });
+    const unknown = await call("flagridge_workflow_preview", repo, "ba", { command, workItemId: "WI-NOPE-001" });
     expect(unknown.ok).toBe(false);
     expect(unknown.code).toBe("WORK_ITEM_NOT_FOUND");
-    const unsafe = await call("praxis_workflow_preview", repo, "ba", { command, workItemId: "../../etc/passwd" });
+    const unsafe = await call("flagridge_workflow_preview", repo, "ba", { command, workItemId: "../../etc/passwd" });
     expect(unsafe.ok).toBe(false);
     expect(unsafe.code).toBe("WORK_ITEM_INVALID");
-    const status = await call("praxis_workflow_status", repo, "ba", { workItemId: "WI-NOPE-001" });
+    const status = await call("flagridge_workflow_status", repo, "ba", { workItemId: "WI-NOPE-001" });
     expect(status.ok).toBe(false);
     expect(status.code).toBe("WORK_ITEM_NOT_FOUND");
   });
@@ -128,10 +128,10 @@ describe("several work items in one repository (through MCP tools)", () => {
     const b = (await step(repo, "ba", open("Select B"))).data.workItemId as string;
     const selected = await step(repo, "ba", { action: "select-work-item", workItemId: a });
     expect(selected.data.result).toEqual({ workItemId: a, previousCurrent: b });
-    const status = await call("praxis_workflow_status", repo, "ba", {});
+    const status = await call("flagridge_workflow_status", repo, "ba", {});
     expect(status.data.currentWorkItemId).toBe(a);
     expect(status.data.workItems.find((item: { current: boolean }) => item.current).workItemId).toBe(a);
-    const missing = await call("praxis_workflow_preview", repo, "ba", {
+    const missing = await call("flagridge_workflow_preview", repo, "ba", {
       command: JSON.stringify({ action: "select-work-item", workItemId: "WI-NOPE-001" }),
     });
     expect(missing.code).toBe("WORK_ITEM_NOT_FOUND");
@@ -140,15 +140,15 @@ describe("several work items in one repository (through MCP tools)", () => {
     const back = await step(repo, "ba", { action: "select-work-item", workItemId: a });
     expect(back.data.replayed).toBeUndefined();
     expect(back.data.result).toEqual({ workItemId: a, previousCurrent: b });
-    expect((await call("praxis_workflow_status", repo, "ba", {})).data.currentWorkItemId).toBe(a);
+    expect((await call("flagridge_workflow_status", repo, "ba", {})).data.currentWorkItemId).toBe(a);
   });
 
   it("records references to work items in other repositories", async () => {
     const repo = repoDir();
     const a = (await step(repo, "ba", open("Linker"))).data.workItemId as string;
-    const target = { repository: "praxis-core", workItemId: "WI-OTHER-001", relation: "depends-on" };
+    const target = { repository: "flagridge-core", workItemId: "WI-OTHER-001", relation: "depends-on" };
     await step(repo, "architect", { action: "link-work-item", target }, a);
-    const status = await call("praxis_workflow_status", repo, "ba", {});
+    const status = await call("flagridge_workflow_status", repo, "ba", {});
     expect(status.data.links).toEqual([target]);
     expect(status.data.workItems[0].links).toEqual([target]);
     // The identical command again, after the state changed, is a new approved operation that runs and
@@ -156,7 +156,7 @@ describe("several work items in one repository (through MCP tools)", () => {
     const again = await step(repo, "architect", { action: "link-work-item", target }, a);
     expect(again.data.duplicate).toBe(true);
     expect(again.data.replayed).toBeUndefined();
-    expect(((await call("praxis_workflow_status", repo, "ba", {})).data.links as unknown[]).length).toBe(1);
+    expect(((await call("flagridge_workflow_status", repo, "ba", {})).data.links as unknown[]).length).toBe(1);
   });
 
   it("scopes Quality checks per work item", async () => {
@@ -180,11 +180,11 @@ describe("several work items in one repository (through MCP tools)", () => {
       ],
     });
     // Repository-wide check would pass (42); the scoped check for the item expects 7 and must fail.
-    mkdirSync(join(repo, ".praxis", "quality"), { recursive: true });
-    writeFileSync(join(repo, ".praxis", "quality", "checks.json"), JSON.stringify(check(42)));
+    mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
+    writeFileSync(join(repo, ".flagridge", "quality", "checks.json"), JSON.stringify(check(42)));
     const id = (await step(repo, "ba", open("Scoped checks"))).data.workItemId as string;
-    mkdirSync(join(repo, ".praxis", "quality", id), { recursive: true });
-    writeFileSync(join(repo, ".praxis", "quality", id, "checks.json"), JSON.stringify(check(7)));
+    mkdirSync(join(repo, ".flagridge", "quality", id), { recursive: true });
+    writeFileSync(join(repo, ".flagridge", "quality", id, "checks.json"), JSON.stringify(check(7)));
     await step(repo, "ba", requirement("REQ-MWI-910", "Answer is 42."));
     await step(repo, "ba", {
       action: "add-story",
@@ -245,9 +245,9 @@ describe("approvals are bound to the state they were previewed against", () => {
     const repo = repoDir();
     await step(repo, "ba", open("Stale preview"));
     const command = requirement("REQ-MWI-931", "x");
-    const previewed = await call("praxis_workflow_preview", repo, "ba", { command: JSON.stringify(command) });
+    const previewed = await call("flagridge_workflow_preview", repo, "ba", { command: JSON.stringify(command) });
     await step(repo, "ba", requirement("REQ-MWI-932", "interleaved write"));
-    const applied = await call("praxis_workflow_apply", repo, "ba", {
+    const applied = await call("flagridge_workflow_apply", repo, "ba", {
       command: JSON.stringify(command),
       confirmation: "YES",
       previewFingerprint: previewed.data.fingerprint,
@@ -261,35 +261,35 @@ describe("legacy single-file workflow state", () => {
   function legacyRepo() {
     const repo = repoDir();
     const state = openLocalWorkflow({ projectId: "legacy", title: "Legacy item", request: "from state.json" });
-    mkdirSync(join(repo, ".praxis", "workflow"), { recursive: true });
-    const path = join(repo, ".praxis", "workflow", "state.json");
+    mkdirSync(join(repo, ".flagridge", "workflow"), { recursive: true });
+    const path = join(repo, ".flagridge", "workflow", "state.json");
     writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
     return { repo, path, state, bytes: readFileSync(path, "utf8") };
   }
 
   it("is read unchanged, then migrated on first write, leaving a tombstone older runtimes cannot parse", async () => {
     const { repo, path, state, bytes } = legacyRepo();
-    const status = await call("praxis_workflow_status", repo, "ba", {});
+    const status = await call("flagridge_workflow_status", repo, "ba", {});
     expect(status.data.workItemId).toBe(state.workItem.id);
     expect(status.data.workItems).toHaveLength(1);
     expect(readFileSync(path, "utf8")).toBe(bytes);
-    expect(existsSync(join(repo, ".praxis", "workflow", "index.json"))).toBe(false);
+    expect(existsSync(join(repo, ".flagridge", "workflow", "index.json"))).toBe(false);
 
     await step(repo, "ba", requirement("REQ-MWI-920", "Written after migration."));
 
-    const dir = join(repo, ".praxis", "workflow");
+    const dir = join(repo, ".flagridge", "workflow");
     expect(existsSync(join(dir, "items", `${state.workItem.id}.json`))).toBe(true);
     const index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"));
-    expect(index).toMatchObject({ contract: "praxis.workflow.index", version: 1, current: state.workItem.id });
+    expect(index).toMatchObject({ contract: "flagridge.workflow.index", version: 1, current: state.workItem.id });
     const tombstone = JSON.parse(readFileSync(path, "utf8"));
-    expect(tombstone.contract).toBe("praxis.workflow.migrated");
+    expect(tombstone.contract).toBe("flagridge.workflow.migrated");
     // An older runtime parses state.json with this schema: it must fail loudly, not open a new workflow.
     expect(() => WorkflowStateSchema.parse(tombstone)).toThrow();
     expect(readPersistedState<{ requirements: unknown[] }>(repo).requirements).toHaveLength(1);
 
     const second = await step(repo, "ba", open("After migration"));
     expect(second.data.duplicate).toBe(false);
-    expect((await call("praxis_workflow_status", repo, "ba", {})).data.workItems).toHaveLength(2);
+    expect((await call("flagridge_workflow_status", repo, "ba", {})).data.workItems).toHaveLength(2);
   });
 
   it("opening a different item in a legacy repository keeps the legacy item", async () => {
@@ -332,13 +332,13 @@ for (let i = 0; i < Number(n); i += 1) {
     return Promise.all(workers).then((codes) => {
       expect(codes).toEqual([0, 0, 0, 0]);
       expect(Number(readFileSync(counter, "utf8"))).toBe(60);
-      expect(existsSync(join(repo, ".praxis", "workflow", ".lock"))).toBe(false);
+      expect(existsSync(join(repo, ".flagridge", "workflow", ".lock"))).toBe(false);
     });
   }, 120_000);
 
   it("reclaims a lock left behind by a dead process", async () => {
     const repo = repoDir();
-    const lock = join(repo, ".praxis", "workflow", ".lock");
+    const lock = join(repo, ".flagridge", "workflow", ".lock");
     mkdirSync(lock, { recursive: true });
     writeFileSync(join(lock, "owner"), JSON.stringify({ pid: 2_147_483_000, at: Date.now() }));
     await step(repo, "ba", open("After crash"));

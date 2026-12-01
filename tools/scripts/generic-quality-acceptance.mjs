@@ -13,7 +13,7 @@ import { createWorkflowHarness, HARNESS_NOTICE } from "./trusted-workflow-harnes
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-const home = mkdtempSync(join(tmpdir(), "praxis-generic-accept-"));
+const home = mkdtempSync(join(tmpdir(), "flagridge-generic-accept-"));
 const workflowRepo = join(home, "workflow");
 const bookingRepo = join(home, "booking");
 const auditRepo = join(home, "audit");
@@ -101,10 +101,10 @@ try {
   );
   git(bookingRepo, ["init", "-b", "main"]);
   git(bookingRepo, ["add", "-A"]);
-  git(bookingRepo, ["-c", "user.name=Praxis Acceptance", "-c", "user.email=acceptance@praxis.local", "commit", "-m", "initial booking"]);
-  mkdirSync(join(workflowRepo, ".praxis", "quality"), { recursive: true });
+  git(bookingRepo, ["-c", "user.name=Flagridge Acceptance", "-c", "user.email=acceptance@flagridge.local", "commit", "-m", "initial booking"]);
+  mkdirSync(join(workflowRepo, ".flagridge", "quality"), { recursive: true });
   writeFileSync(
-    join(workflowRepo, ".praxis", "quality", "checks.json"),
+    join(workflowRepo, ".flagridge", "quality", "checks.json"),
     JSON.stringify({
       checks: [
         {
@@ -245,7 +245,7 @@ try {
   );
   const before = readFileSync(join(bookingRepo, "app", "desk_booking.py"), "utf8");
   const refused = await callTool(
-    "praxis_workflow_apply",
+    "flagridge_workflow_apply",
     {
       repo: workflowRepo,
       command: JSON.stringify({ action: "prepare-fix", serviceId: "booking", authorized: true }),
@@ -261,9 +261,9 @@ try {
     refused.errors?.[0],
   );
 
-  mkdirSync(join(workflowRepo, ".praxis", "quality", "proposals"), { recursive: true });
+  mkdirSync(join(workflowRepo, ".flagridge", "quality", "proposals"), { recursive: true });
   writeFileSync(
-    join(workflowRepo, ".praxis", "quality", "proposals", "booking.json"),
+    join(workflowRepo, ".flagridge", "quality", "proposals", "booking.json"),
     JSON.stringify({ files: [{ path: "app/desk_booking.py", after: fixed }] }),
   );
   harness.approveServiceFix(harness.state().services.find((item) => item.id === "booking"));

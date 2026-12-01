@@ -48,12 +48,12 @@ import {
   type WorkflowRole,
   type WorkflowState,
   type EvidenceSource,
-} from "@praxis/contracts";
+} from "@flagridge/contracts";
 
-export const PRAXIS_CAPABILITIES: Capability[] = [
+export const FLAGRIDGE_CAPABILITIES: Capability[] = [
   {
     id: "cap.ba.clarify",
-    plugin: "praxis-ba",
+    plugin: "flagridge-ba",
     description: "Clarify business requirements and acceptance criteria without inventing policy.",
     intents: ["requirement", "acceptance", "business", "clarify", "stakeholder"],
     stages: ["draft", "clarification_required", "ready", "in_progress", "changes_requested"],
@@ -68,7 +68,7 @@ export const PRAXIS_CAPABILITIES: Capability[] = [
   },
   {
     id: "cap.architect.security",
-    plugin: "praxis-architect",
+    plugin: "flagridge-architect",
     description: "Security, authentication, and service-boundary guidance.",
     intents: ["security", "authentication", "authorization", "architecture"],
     stages: ["ready", "in_progress", "review_required", "changes_requested"],
@@ -83,7 +83,7 @@ export const PRAXIS_CAPABILITIES: Capability[] = [
   },
   {
     id: "cap.quality.consistency",
-    plugin: "praxis-quality",
+    plugin: "flagridge-quality",
     description: "Retry, idempotency, and consistency checks. Guidance only until an explicit Quality command.",
     intents: ["idempotency", "retry", "consistency", "concurrency", "quality"],
     stages: ["in_progress", "review_required", "changes_requested"],
@@ -98,7 +98,7 @@ export const PRAXIS_CAPABILITIES: Capability[] = [
   },
   {
     id: "cap.jira.mutate",
-    plugin: "praxis-runtime",
+    plugin: "flagridge-runtime",
     description: "Create or update Jira issues. Never runs from contextual guidance.",
     intents: ["jira", "epic"],
     stages: ["ready", "in_progress"],
@@ -116,15 +116,15 @@ export const PRAXIS_CAPABILITIES: Capability[] = [
 // ---------------------------------------------------------------------------
 // Work item storage
 //
-//   .praxis/workflow/index.json          which work items exist, and which is current
-//   .praxis/workflow/items/<id>.json     one unchanged WorkflowState per work item
-//   .praxis/workflow/state.json          legacy single-item file; after migration a tombstone
+//   .flagridge/workflow/index.json          which work items exist, and which is current
+//   .flagridge/workflow/items/<id>.json     one unchanged WorkflowState per work item
+//   .flagridge/workflow/state.json          legacy single-item file; after migration a tombstone
 //
 // Every write holds the repository workflow lock and replaces files atomically.
 // ---------------------------------------------------------------------------
 
-const INDEX_CONTRACT = "praxis.workflow.index";
-const MIGRATED_CONTRACT = "praxis.workflow.migrated";
+const INDEX_CONTRACT = "flagridge.workflow.index";
+const MIGRATED_CONTRACT = "flagridge.workflow.migrated";
 const LOCK_STALE_MS = 30_000;
 const WORKFLOW_STATE_VERSION = "1.1.0";
 const LOCK_WAIT_MS = 10_000;
@@ -171,7 +171,7 @@ export class WorkItemError extends Error {
 }
 
 function workflowDir(repo: string): string {
-  return join(repo, ".praxis", "workflow");
+  return join(repo, ".flagridge", "workflow");
 }
 const legacyPath = (repo: string) => join(workflowDir(repo), "state.json");
 const indexPath = (repo: string) => join(workflowDir(repo), "index.json");
@@ -314,7 +314,7 @@ function readLayout(repo: string): Layout | null {
   }
   const index = raw as WorkflowIndex;
   if (index?.contract !== INDEX_CONTRACT || index.version !== 1 || !Array.isArray(index.items)) {
-    throw new WorkItemError("WORKFLOW_INDEX_INVALID", "index.json is not a praxis.workflow.index v1 file");
+    throw new WorkItemError("WORKFLOW_INDEX_INVALID", "index.json is not a flagridge.workflow.index v1 file");
   }
   return { index, legacy: false };
 }
@@ -467,7 +467,7 @@ export function workflowStatus(repo: string, workItemId?: string): {
   modeNote?: string;
   /** "proposed" for guided; for classic, the integrity of that choice (accepted, unverified, invalid ...). */
   modeIntegrity?: string;
-  /** Which acceptances Praxis can stand behind (acceptance-integrity.ts): only "accepted" counts. */
+  /** Which acceptances Flagridge can stand behind (acceptance-integrity.ts): only "accepted" counts. */
   acceptance?: ReturnType<typeof acceptanceView>;
 } {
   const layout = readLayout(repo);
@@ -512,7 +512,7 @@ export function workflowStatus(repo: string, workItemId?: string): {
     briefing: buildResumeBriefing(state),
     acceptance: acceptanceView(repo, state),
     ...(enforcedMode(state) === "classic" ? { modeNote: "classic mode: stages are recorded but the gates (agreed plan before stories, accepted prototype, coverage) are not enforced. New work items should be opened with mode guided." } : {}),
-    ...(state.mode === "classic" && enforcedMode(state) !== "classic" ? { modeNote: `the work item file says classic mode, but that choice is not backed by a Praxis decision record on this computer (${modeIntegrity(state)}): the gates are enforced as in guided mode. The user can choose classic again in the review (mode change), where the dialog asks them.` } : {}),
+    ...(state.mode === "classic" && enforcedMode(state) !== "classic" ? { modeNote: `the work item file says classic mode, but that choice is not backed by a Flagridge decision record on this computer (${modeIntegrity(state)}): the gates are enforced as in guided mode. The user can choose classic again in the review (mode change), where the dialog asks them.` } : {}),
     ...(items.length > 1
       ? { choose: `This repository has ${items.length} work items. Unless the user already named one, ask which to continue: ${items.map((item) => `${item.workItemId} \"${item.title}\" (${item.phase ?? item.stage})${item.workItemId === current ? " [current]" : ""}`).join("; ")}.` }
       : {}),
@@ -650,7 +650,7 @@ function ensureMigrated(repo: string): Layout | null {
     contract: MIGRATED_CONTRACT,
     migratedAt: new Date().toISOString(),
     index: "index.json",
-    note: "Workflow state moved to .praxis/workflow/items/. Use a Praxis Runtime that supports multiple work items.",
+    note: "Workflow state moved to .flagridge/workflow/items/. Use a Flagridge Runtime that supports multiple work items.",
   });
   return { index: layout.index, legacy: false };
 }
@@ -969,7 +969,7 @@ export function capabilityRoute(input: {
     request: input.request,
     role: input.role,
     stage: input.stage ?? "in_progress",
-    capabilities: PRAXIS_CAPABILITIES,
+    capabilities: FLAGRIDGE_CAPABILITIES,
   });
 }
 

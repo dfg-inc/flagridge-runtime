@@ -3,16 +3,16 @@ import { join, resolve } from "node:path";
 
 /**
  * Creates the BA canon root of a new project for hosts that cannot run the BA CLI (Claude Desktop Chat): the same files
- * `praxis-ba init` creates, byte for byte (see fixtures/canon-init and canon-init.test.ts). Only ever creates; an existing file or
+ * `flagridge-ba init` creates, byte for byte (see fixtures/canon-init and canon-init.test.ts). Only ever creates; an existing file or
  * folder is skipped, never overwritten or repaired; a symlink or a path of the wrong kind refuses the whole plan before the first
- * write. It does not create a first epic or the project documentation layer: `praxis-ba epic add` and the ba-scaffold skill do.
+ * write. It does not create a first epic or the project documentation layer: `flagridge-ba epic add` and the ba-scaffold skill do.
  */
 export const CANON_FOLDERS = ["epics", "br", "cr", "wp", "bugs", "baselines"] as const;
 
 const CONFIG = `canon_roots:\n  - vision.md\n  - epics/\n  - br/\n  - cr/\n  - wp/\n  - bugs/\n  - goals/\n`;
 const COUNTERS = `product:\n  epic: 0\n  cr: 0\n  wp: 0\n  bug: 0\n  baselineSeq: {}\nepics: {}\nretired: []\n`;
 const VISION_BODY = `<!-- Draft vision. Replace this body with the product vision. Leave \`status: draft\`
-in the frontmatter: only a human running \`praxis-ba vision confirm\` may set
+in the frontmatter: only a human running \`flagridge-ba vision confirm\` may set
 \`status: confirmed\`. No work package can become ready while the vision is a draft. -->
 
 State, in one or two paragraphs, what this product is for and the outcome
@@ -107,7 +107,7 @@ export function planCanonInit(repoInput: string, options: { product?: string } =
     repo,
     create,
     skipped,
-    next: ["Optional: the ba-scaffold skill lays out the project documentation layer.", "Draft the vision in vision.md, then run the confirm-vision skill.", "Add the first epic with `praxis-ba epic add` (Claude Code or Cowork), then start with capture-cr."],
+    next: ["Optional: the ba-scaffold skill lays out the project documentation layer.", "Draft the vision in vision.md, then run the confirm-vision skill.", "Add the first epic with `flagridge-ba epic add` (Claude Code or Cowork), then start with capture-cr."],
   };
 }
 
@@ -126,7 +126,7 @@ export function applyCanonInit(plan: CanonInitPlan): string[] {
         undo.push(() => rmSync(abs, { recursive: true, force: true }));
       } else {
         if (existsSync(abs)) throw new Error(`INVALID_INPUT: ${item.path} appeared since planning; refusing to overwrite`);
-        const tmp = `${abs}.praxis-tmp-${process.pid}`;
+        const tmp = `${abs}.flagridge-tmp-${process.pid}`;
         writeFileSync(tmp, item.content ?? "", { encoding: "utf8", flag: "wx" });
         try {
           renameSync(tmp, abs);

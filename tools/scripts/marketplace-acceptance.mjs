@@ -34,7 +34,7 @@ const catalog = JSON.parse(
 const catalogPage = readFileSync(join(docs, "catalog/index.md"), "utf8");
 for (const p of catalog.plugins) {
   if (!catalogPage.includes(p.name)) fail(`catalog page missing ${p.name}`);
-  const doc = join(docs, "plugins", `${p.name.replace("praxis-", "")}.md`);
+  const doc = join(docs, "plugins", `${p.name.replace("flagridge-", "")}.md`);
   if (!existsSync(doc)) fail(`7.6.2 missing plugin page ${relative(root, doc)}`);
 }
 
@@ -84,7 +84,7 @@ if (!catalog.plugins.every((p) => changelog.toLowerCase().includes(p.name))) {
   fail("changelog missing plugin name");
 }
 
-const build = spawnSync("npm", ["run", "build", "-w", "@praxis/marketplace-site"], {
+const build = spawnSync("npm", ["run", "build", "-w", "@flagridge/marketplace-site"], {
   cwd: root,
   encoding: "utf8",
 });

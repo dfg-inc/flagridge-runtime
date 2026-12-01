@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseNodeTestCounts, runNpmTest } from "./review-engine.js";
 import { spawnSync } from "node:child_process";
-import { repositoryCodeEnv } from "@praxis/contracts";
+import { repositoryCodeEnv } from "@flagridge/contracts";
 
 export type QaVerdict = "PASSED" | "FAILED" | "BLOCKED";
 

@@ -69,7 +69,7 @@ function write(path, content) {
   );
 }
 
-const work = mkdtempSync(join(tmpdir(), "praxis-edit-create-"));
+const work = mkdtempSync(join(tmpdir(), "flagridge-edit-create-"));
 cpSync(smokeCanon, join(work, "canon"), { recursive: true });
 cpSync(join(fixture, "product"), join(work, "product"), { recursive: true });
 cpSync(join(fixture, "change-spec.json"), join(work, "change-spec.json"));
@@ -79,7 +79,7 @@ const product = join(work, "product");
 const designRoot = join(work, "design");
 const designDir = join(designRoot, wpId);
 
-const baBin = join(root, "plugins/ba/canon-graph/bin/praxis-ba.mjs");
+const baBin = join(root, "plugins/ba/canon-graph/bin/flagridge-ba.mjs");
 const emitBa = join(root, "plugins/ba/tools/emit-architect-handoff.mjs");
 const archTool = join(root, "plugins/architect/tools/build-architecture-package.mjs");
 const emitDev = join(root, "plugins/architect/tools/emit-developer-handoff.mjs");

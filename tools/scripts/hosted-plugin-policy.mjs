@@ -21,11 +21,11 @@ export function parsePluginMcpConfig(json) {
     json.mcpServers && typeof json.mcpServers === "object" && !Array.isArray(json.mcpServers)
       ? json.mcpServers
       : json;
-  const praxis = servers.praxis;
-  if (!praxis || typeof praxis !== "object") return null;
-  if (typeof praxis.command !== "string") return null;
-  if (!Array.isArray(praxis.args) || !praxis.args.every((a) => typeof a === "string")) return null;
-  return { command: praxis.command, args: praxis.args, env: praxis.env };
+  const flagridge = servers.flagridge;
+  if (!flagridge || typeof flagridge !== "object") return null;
+  if (typeof flagridge.command !== "string") return null;
+  if (!Array.isArray(flagridge.args) || !flagridge.args.every((a) => typeof a === "string")) return null;
+  return { command: flagridge.command, args: flagridge.args, env: flagridge.env };
 }
 
 export function resolvePluginPath(raw, pluginRoot) {
@@ -65,7 +65,7 @@ export const XML_LIKE_TAG = /<\/?[A-Za-z][^<>]*>/;
  * Checks one SKILL.md the way the hosted upload validator is known or likely to: strict YAML frontmatter, required
  * string name/description, name format and length, description length, and no XML-like tags in the description.
  * The server does not publish its rules; XML-like tags in descriptions are the violation confirmed by Anthropic's
- * skill authoring documentation and by the praxis-ba incident (two descriptions containing `<id>`).
+ * skill authoring documentation and by the flagridge-ba incident (two descriptions containing `<id>`).
  * @returns {string[]} issues, each prefixed with the skill directory name
  */
 export function validateSkillForUpload(raw, dirName) {
@@ -161,7 +161,7 @@ export function inspectHostedZipBuffer(buf) {
     if (name === ".mcp.json" || name.startsWith(".mcp.json")) {
       issues.push(`CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: ${e.name}`);
     }
-    if (name === "runtime/praxis-mcp.cjs" || name.startsWith("runtime/")) {
+    if (name === "runtime/flagridge-mcp.cjs" || name.startsWith("runtime/")) {
       issues.push(`CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: ${e.name}`);
     }
     if (name === ".claude-plugin/marketplace.json") {
@@ -236,16 +236,16 @@ export function validateExtractedHostedPlugin(unpack, plugin, version) {
   if (!existsSync(join(pluginRoot, "VERSION"))) issues.push("missing VERSION");
   if (!existsSync(join(pluginRoot, "README.md"))) issues.push("missing README.md");
   if (existsSync(join(pluginRoot, ".mcp.json"))) {
-    issues.push("CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: .mcp.json (use Praxis Runtime MCPB)");
+    issues.push("CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: .mcp.json (use Flagridge Runtime MCPB)");
   }
   if (existsSync(join(pluginRoot, "runtime"))) {
-    issues.push("CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: runtime/ (use Praxis Runtime MCPB)");
+    issues.push("CLAUDE_HOSTED_PLUGIN_ROLE_MCP_FORBIDDEN: runtime/ (use Flagridge Runtime MCPB)");
   }
   if (existsSync(join(pluginRoot, "runtime", "node_modules"))) {
     issues.push("runtime/node_modules present");
   }
-  if (existsSync(join(pluginRoot, "runtime", "praxis-runtime.cjs"))) {
-    issues.push("hosted ZIP should not ship unused CLI runtime praxis-runtime.cjs");
+  if (existsSync(join(pluginRoot, "runtime", "flagridge-runtime.cjs"))) {
+    issues.push("hosted ZIP should not ship unused CLI runtime flagridge-runtime.cjs");
   }
   for (const skill of plugin.requiredSkills) {
     const skillMd = join(pluginRoot, "skills", skill, "SKILL.md");
@@ -255,17 +255,17 @@ export function validateExtractedHostedPlugin(unpack, plugin, version) {
     }
     const raw = readFileSync(skillMd, "utf8");
     issues.push(...validateSkillForUpload(raw, skill));
-    if (/\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/praxis|\bbin\/praxis\b/.test(raw)) {
-      issues.push(`skill ${skill} still instructs bin/praxis`);
+    if (/\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/flagridge|\bbin\/flagridge\b/.test(raw)) {
+      issues.push(`skill ${skill} still instructs bin/flagridge`);
     }
     if (/launchctl setenv|source \.env/.test(raw)) {
       issues.push(`skill ${skill} still instructs shell env / launchctl`);
     }
-    if (!raw.includes("praxis_doctor") && !raw.includes("praxis_")) {
+    if (!raw.includes("flagridge_doctor") && !raw.includes("flagridge_")) {
       issues.push(`skill ${skill} does not mention MCP tools`);
     }
-    if (!raw.includes("PRAXIS_RUNTIME_UNAVAILABLE")) {
-      issues.push(`skill ${skill} missing PRAXIS_RUNTIME_UNAVAILABLE`);
+    if (!raw.includes("FLAGRIDGE_RUNTIME_UNAVAILABLE")) {
+      issues.push(`skill ${skill} missing FLAGRIDGE_RUNTIME_UNAVAILABLE`);
     }
   }
   const prompts = join(pluginRoot, "prompts");
@@ -280,7 +280,7 @@ export function validateExtractedHostedPlugin(unpack, plugin, version) {
     }
     if (!file.symlink && existsSync(file.abs) && lstatSync(file.abs).isFile()) {
       const text = readFileSync(file.abs, "utf8");
-      if (text.includes("PRAXIS_JIRA_TOKEN=") && /PRAXIS_JIRA_TOKEN=\S+/.test(text) && !text.includes("<redacted>")) {
+      if (text.includes("FLAGRIDGE_JIRA_TOKEN=") && /FLAGRIDGE_JIRA_TOKEN=\S+/.test(text) && !text.includes("<redacted>")) {
         issues.push(`token-like content in ${rel}`);
       }
       if (text.includes("/Users/")) issues.push(`absolute /Users path in ${rel}`);
@@ -290,5 +290,5 @@ export function validateExtractedHostedPlugin(unpack, plugin, version) {
 }
 
 export function hostedBinFixtureIssues() {
-  return [`${HOSTED_BIN_FORBIDDEN}: bin/praxis`];
+  return [`${HOSTED_BIN_FORBIDDEN}: bin/flagridge`];
 }

@@ -125,6 +125,23 @@ describe("trace IDs and the workflow event log (through MCP tools)", () => {
     for (const file of files) expect(readFileSync(file, "utf8")).not.toMatch(/ghp_|supersecret/);
   });
 
+  it("shows the current run in flagridge_doctor: the last call, the last one that was not ok, the chain", async () => {
+    const opened = await step("ba", open("Alpha feature"));
+    const workItemId = opened.data.workItemId as string;
+    await call("flagridge_workflow_apply", "ba", { workItemId, command: JSON.stringify({ action: "add-requirement", id: "REQ-T-1", statement: "x", acceptanceCriteria: ["y"] }) });
+    const doctor = await call("flagridge_doctor", "ba", {});
+    const log = doctor.data.eventLog as Record<string, any>;
+    expect(doctor.ok).toBe(true);
+    expect(log.available).toBe(true);
+    expect(log.workItemId).toBe(workItemId);
+    expect(log.chainOk).toBe(true);
+    expect(log.events).toBeGreaterThanOrEqual(2);
+    expect(log.lastNotOk?.tool).toBe("flagridge_workflow_apply");
+    expect(log.lastNotOk?.code).toBeTruthy();
+    expect(log.readWith).toBe("flagridge_workflow_events");
+    expect(JSON.stringify(log)).not.toMatch(/REQ-T-1|statement/);
+  });
+
   it("keeps the log outside the repository", async () => {
     const opened = await step("ba", open("Alpha feature"));
     const path = workflowEventsPath(repo, opened.data.workItemId as string);

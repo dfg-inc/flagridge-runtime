@@ -83241,7 +83241,7 @@ var import_node_fs8 = require("node:fs");
 function runtimeBuildInfo(version4) {
   let embedded = null;
   try {
-    const raw = '{"version":"0.1.0-alpha.50","sourceDigest":"9e42e667d37ac6100b6bd25b147e72fd3c97f5334d99d0856e8ba9d27ec919ae","coreBaseline":"92d43bb3049c833727447e55070cdd0dcc12aca8","inputs":42}';
+    const raw = '{"version":"0.1.0-alpha.50","sourceDigest":"d62a57cff62fab2ed2de80be0c620f026e0d46b5331c4f576cd67052665860c0","coreBaseline":"92d43bb3049c833727447e55070cdd0dcc12aca8","inputs":42}';
     if (raw)
       embedded = JSON.parse(raw);
   } catch {
@@ -87781,6 +87781,38 @@ async function approvalPlan(args, ctx, opts) {
     throw error64;
   }
 }
+function withEventSummary(data, repo) {
+  if (!data || typeof data !== "object")
+    return data;
+  const record5 = data;
+  const target = record5.data && typeof record5.data === "object" ? record5.data : record5;
+  try {
+    let current;
+    try {
+      current = loadWorkflow(repo)?.workItem.id;
+    } catch {
+      current = void 0;
+    }
+    const log = readWorkflowEvents(repo, current ?? null, { limit: 1e3 });
+    if (log.unavailable) {
+      target.eventLog = { available: false, reason: log.unavailable };
+      return data;
+    }
+    const last = log.events[log.events.length - 1];
+    const notOk = [...log.events].reverse().find((event) => event.status !== "ok");
+    target.eventLog = {
+      available: true,
+      workItemId: current ?? null,
+      events: log.events.length,
+      chainOk: log.chain.ok,
+      lastCall: last ? { at: last.at, tool: last.tool, status: last.status } : null,
+      lastNotOk: notOk ? { at: notOk.at, tool: notOk.tool, action: notOk.action, status: notOk.status, code: notOk.code, traceId: notOk.traceId } : null,
+      readWith: "flagridge_workflow_events"
+    };
+  } catch {
+  }
+  return data;
+}
 function withClientReport(data, client) {
   if (!client || !data || typeof data !== "object")
     return data;
@@ -88064,7 +88096,7 @@ async function callToolInner(name, rawArgs, opts) {
       });
     }
     const dispatched = await dispatchTool(ops, name, ctx, opts.version, opts.role);
-    const data = name === "flagridge_doctor" ? withClientReport(dispatched, opts.client) : dispatched;
+    const data = name === "flagridge_doctor" ? withEventSummary(withClientReport(dispatched, opts.client), ctx.repo) : dispatched;
     if ((name === "flagridge_quality_apply" || name === "flagridge_developer_git_connect_apply" || name === "flagridge_developer_git_commit" || name === "flagridge_developer_git_publish" || name === "flagridge_developer_git_merge_request" || name === "flagridge_developer_git_identity_apply") && data && typeof data === "object" && "ok" in data && data.ok === false) {
       const rec2 = data;
       return mcpEnvelope({

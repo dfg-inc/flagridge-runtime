@@ -201,6 +201,43 @@ async function approvalPlan(args: Record<string, unknown>, ctx: OpContext, opts:
   }
 }
 
+/**
+ * flagridge_doctor says where the current Work Item's run stands: how many calls the log holds, the last call, the last call that
+ * was not ok, and whether the log's chain is intact. Diagnostic only: a failure to read the log leaves the report as it was.
+ */
+function withEventSummary(data: unknown, repo: string): unknown {
+  if (!data || typeof data !== "object") return data;
+  const record = data as { data?: Record<string, unknown> } & Record<string, unknown>;
+  const target = record.data && typeof record.data === "object" ? record.data : record;
+  try {
+    let current: string | undefined;
+    try {
+      current = loadWorkflow(repo)?.workItem.id;
+    } catch {
+      current = undefined;
+    }
+    const log = readWorkflowEvents(repo, current ?? null, { limit: 1000 });
+    if (log.unavailable) {
+      target.eventLog = { available: false, reason: log.unavailable };
+      return data;
+    }
+    const last = log.events[log.events.length - 1];
+    const notOk = [...log.events].reverse().find((event) => event.status !== "ok");
+    target.eventLog = {
+      available: true,
+      workItemId: current ?? null,
+      events: log.events.length,
+      chainOk: log.chain.ok,
+      lastCall: last ? { at: last.at, tool: last.tool, status: last.status } : null,
+      lastNotOk: notOk ? { at: notOk.at, tool: notOk.tool, action: notOk.action, status: notOk.status, code: notOk.code, traceId: notOk.traceId } : null,
+      readWith: "flagridge_workflow_events",
+    };
+  } catch {
+    /* diagnostic only */
+  }
+  return data;
+}
+
 function withClientReport(data: unknown, client: ClientReport | undefined): unknown {
   if (!client || !data || typeof data !== "object") return data;
   const record = data as { approval?: Record<string, unknown>; data?: { approval?: Record<string, unknown> } };
@@ -548,7 +585,7 @@ async function callToolInner(
       });
     }
     const dispatched = await dispatchTool(ops, name, ctx, opts.version, opts.role);
-    const data = name === "flagridge_doctor" ? withClientReport(dispatched, opts.client) : dispatched;
+    const data = name === "flagridge_doctor" ? withEventSummary(withClientReport(dispatched, opts.client), ctx.repo) : dispatched;
     if (
       (
         name === "flagridge_quality_apply" ||

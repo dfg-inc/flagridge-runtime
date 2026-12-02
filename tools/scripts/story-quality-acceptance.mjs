@@ -158,7 +158,7 @@ test("existing suite is green", () => { assert.equal(1 + 1, 2); });
     edgeCases: ["Partial success", "Retry does not duplicate users", "A second import is locked."],
     businessRules: ["Invalid rows never prevent valid rows."],
     acceptanceCriteria: [{
-      id: "US-BUI-001-AC-01",
+      id: "REQ-BUI-061-AC-01",
       given: "an organization admin and a CSV",
       when: "the admin confirms the import",
       then: "valid users are created and the summary is shown",
@@ -274,7 +274,13 @@ test("existing suite is green", () => { assert.equal(1 + 1, 2); });
   record(
     "M-independent-reverify",
     reverified.result.verdict === "PASS" && after["US-BUI-001-EDGE-PARTIAL"] === "PASS" && after["US-BUI-001-HAPPY-SUMMARY"] === "PASS" && after["US-BUI-001-CONTRACT-EVENT"] === "PASS" && state().verdicts.filter((item) => item.scope === "feature").length >= 2,
-    reverified.result.verdict,
+    JSON.stringify({
+      verdict: reverified.result.verdict,
+      reasons: reverified.result.reasons,
+      notPassing: reverified.result.scenarios
+        .filter((item) => item.status !== "PASS")
+        .map((item) => ({ id: item.scenarioId, service: item.serviceId, evidence: item.evidence })),
+    }),
   );
   record(
     "findings-updated",

@@ -81,11 +81,46 @@ r1r2_regression:
       - dist/r1r2/transcripts/
     expire_in: 30 days
 
+# End-to-end workflow and approval acceptance, driven through the MCP tools (BA -> Architect -> Developer -> Quality,
+# user approvals, resume in a second process). Every script here passed 3 of 3 runs in node:22-bookworm.
+workflow_e2e:
+  stage: verify
+  variables:
+    FLAGRIDGE_TEST_TIMEOUT_MS: "30000"
+  script:
+    - git config --global user.email ci@example.test
+    - git config --global user.name ci
+    - npm run build
+    - npm run accept:stories
+    - npm run accept:generic
+    - npm run accept:approval-ux
+    - npm run accept:desktop-approval
+    - npm run accept:approval-security
+
+# Known failures, kept visible but not blocking until fixed:
+#  - accept:workflow: the requirement-level quality-check cannot reach a feature PASS under the executed-evidence model.
+#  - accept:tool-compat: reads the alpha.48 bundle from git history, so it needs a full clone.
+workflow_e2e_known_failing:
+  stage: verify
+  allow_failure: true
+  variables:
+    GIT_DEPTH: "0"
+    FLAGRIDGE_TEST_TIMEOUT_MS: "30000"
+  script:
+    - git config --global user.email ci@example.test
+    - git config --global user.name ci
+    - npm run build
+    - |
+      rc=0
+      npm run accept:workflow || rc=1
+      npm run accept:tool-compat || rc=1
+      exit $rc
+
 pack_mcpb:
   stage: package
   variables:
     FLAGRIDGE_TEST_TIMEOUT_MS: "30000"
-  needs: [build_test, git_delivery, quality_gates, r1r2_regression]
+  needs: [build_test, git_delivery, quality_gates, r1r2_regression, workflow_e2e]
   script:
     - npm run build
     - npm run pack:mcpb

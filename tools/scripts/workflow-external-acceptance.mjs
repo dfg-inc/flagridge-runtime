@@ -78,8 +78,56 @@ function service(id, kind, dependsOn, status) {
     requirementIds: ["REQ-BUI-061"],
     dependsOn,
     status,
+    // All services of this acceptance live in one repository; executable checks are loaded from there.
+    localPath: repo,
   };
 }
+
+// Project-supplied executable checks. They run in an isolated process (see project-code-runner.ts) and are the
+// evidence that the feature verdict requires for each acceptance criterion.
+const CHECK_MODULE = `import { importRows } from "./import-rows.js";
+const rows = [{ email: "a@example.test" }, { email: "b@example.test", invalid: true }, { email: "c@example.test" }];
+function fakeDb() {
+  const inserted = [];
+  return { inserted, async insert(row) { inserted.push(row.email); } };
+}
+export async function partialImport() {
+  const db = fakeDb();
+  await importRows(db, rows);
+  return { created: db.inserted.length, skippedInvalid: rows.filter((row) => row.invalid).length };
+}
+export async function everyRowAccountedFor() {
+  const db = fakeDb();
+  await importRows(db, rows);
+  return { unaccounted: rows.filter((row) => !row.invalid && !db.inserted.includes(row.email)).length };
+}
+`;
+const CHECKS = {
+  checks: [
+    {
+      scenarioId: "BUI-061-PARTIAL-IMPORT",
+      requirementId: "REQ-BUI-061",
+      acceptanceCriterionId: "REQ-BUI-061-AC-01",
+      kind: "happy",
+      serviceId: "worker",
+      level: "unit",
+      module: "src/import-rows.check.js",
+      call: { function: "partialImport", args: [] },
+      expect: { created: 2, skippedInvalid: 1 },
+    },
+    {
+      scenarioId: "BUI-063-EVERY-ROW-ACCOUNTED-FOR",
+      requirementId: "REQ-BUI-063",
+      acceptanceCriterionId: "REQ-BUI-063-AC-01",
+      kind: "happy",
+      serviceId: "worker",
+      level: "unit",
+      module: "src/import-rows.check.js",
+      call: { function: "everyRowAccountedFor", args: [] },
+      expect: { unaccounted: 0 },
+    },
+  ],
+};
 
 const harness = createWorkflowHarness({ callTool, repo, version });
 const { preview, applyWith, apply, state } = harness;
@@ -340,6 +388,18 @@ try {
 
   const earlyFeature = await apply({ action: "feature-verdict" });
   record("feature-fails-until-complete", earlyFeature.result.verdict === "FAIL", earlyFeature.result.gaps?.join(" | "));
+
+  // The corrected worker is now proved by executed checks bound to each requirement's acceptance criterion, not by the
+  // heuristic alone: a feature PASS needs that evidence for REQ-BUI-061 and for REQ-BUI-063.
+  writeFileSync(join(repo, "src", "import-rows.check.js"), CHECK_MODULE);
+  mkdirSync(join(repo, ".flagridge", "quality"), { recursive: true });
+  writeFileSync(join(repo, ".flagridge", "quality", "checks.json"), JSON.stringify(CHECKS, null, 2));
+  const executedEvidence = await apply({ action: "verify-stories" });
+  record(
+    "executed-evidence-for-each-criterion",
+    executedEvidence.result.scenarios.length === 2 && executedEvidence.result.scenarios.every((item) => item.status === "PASS"),
+    JSON.stringify({ verdict: executedEvidence.result.verdict, reasons: executedEvidence.result.reasons, scenarios: executedEvidence.result.scenarios.map((item) => `${item.scenarioId}:${item.status}`) }),
+  );
 
   await apply({
     action: "quality-check",

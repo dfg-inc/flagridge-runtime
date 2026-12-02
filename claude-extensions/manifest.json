@@ -2,7 +2,7 @@
   "contract": "flagridge.claude-extensions.manifest",
   "version": "0.1.0-alpha.50",
   "file": "flagridge-runtime.mcpb",
-  "sha256": "690b165b9ef00e441a992a024a03b252780ba8414211028dfbebb690319b25d0",
+  "sha256": "c7770f8e2fcc463f63028be9d0fa097795f6876c4c0b13a39672470edaf496f8",
   "bytes": 1201097,
   "manifest_version": "0.4"
 }

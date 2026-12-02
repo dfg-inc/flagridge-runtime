@@ -443,6 +443,24 @@ try {
   record("trace-has-no-jira-key", !JSON.stringify(saved).includes("PRX-") && saved.workItem.jiraIssueKey == null, trace[0]);
   record("trace-chain", trace.every(Boolean), trace.join(" || "));
 
+  // The whole run left one event log for the Work Item: one trace ID, an intact hash chain, and no argument values.
+  const eventLog = await callTool(
+    "flagridge_workflow_events",
+    { repo, workItemId: saved.workItem.id, limit: 1000 },
+    { role: "ba", version },
+  );
+  const logged = eventLog.data?.events ?? [];
+  record(
+    "event-log-one-trace-intact-chain",
+    eventLog.ok === true &&
+      logged.length > 10 &&
+      new Set(logged.map((event) => event.traceId)).size === 1 &&
+      eventLog.data.chain.ok === true &&
+      logged.some((event) => event.tool === "flagridge_workflow_apply" && event.status === "ok") &&
+      !JSON.stringify(logged).includes("PRX-"),
+    JSON.stringify({ events: logged.length, traces: new Set(logged.map((event) => event.traceId)).size, chain: eventLog.data?.chain }),
+  );
+
   const caps = await callTool(
     "flagridge_capabilities",
     { repo, role: "architect", request: "security authorization architecture for the import" },

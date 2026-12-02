@@ -9,6 +9,8 @@ export type McpEnvelope = {
   warnings: string[];
   errors: string[];
   code?: string;
+  /** Which trace and which call this result belongs to (the workflow event log, see workflow-events.ts in Core). Absent when no event was written. */
+  trace?: { traceId: string; callId: string };
 };
 
 export function mcpEnvelope(opts: {

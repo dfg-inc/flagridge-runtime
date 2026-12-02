@@ -1,6 +1,6 @@
 {
   "version": "0.1.0-alpha.50",
-  "baseline": "f50e3f88281382f36d145c86393a3c42f7ed0f51",
+  "baseline": "92d43bb3049c833727447e55070cdd0dcc12aca8",
   "packages": [
     "@flagridge/contracts",
     "@flagridge/project-config",

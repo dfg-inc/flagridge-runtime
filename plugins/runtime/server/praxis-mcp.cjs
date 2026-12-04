@@ -11637,6 +11637,26 @@ setMode('preview');drawScenarios();render();
 });
 
 // node_modules/@praxis/contracts/dist/review-html.js
+function gherkinLines(statement) {
+  const re = new RegExp(GHERKIN_RE_SOURCE, "giu");
+  const lines = [];
+  let keyword = null;
+  let from = 0;
+  for (let m = re.exec(statement); m; m = re.exec(statement)) {
+    const before = statement.slice(from, m.index).trim();
+    if (keyword !== null || before)
+      lines.push({ keyword, text: before });
+    keyword = m[1].toUpperCase();
+    from = m.index + m[0].length;
+  }
+  const rest = statement.slice(from).trim();
+  if (keyword !== null || rest || lines.length === 0)
+    lines.push({ keyword, text: rest });
+  return lines;
+}
+function renderGherkinHtml(statement) {
+  return gherkinLines(statement).map((l) => `<span class="gl">${l.keyword ? `<b class="kw">${esc3(l.keyword)}</b> ` : ""}${esc3(l.text)}</span>`).join("");
+}
 function shell(state2, view, title, body2, data, options2, barExtra, wide = false) {
   const payload = {
     reviewId: options2.reviewId ?? `${view}-${state2.workItem.id}`,
@@ -11698,9 +11718,9 @@ function renderRequirementsReview(rawState, options2 = {}) {
       const prev = ac.review.previous && ac.review.status === "pending" ? ac.review.previous : null;
       return `<div class="ac" data-ac="${esc3(ac.id)}" data-rev="${ac.revision}" data-initial-status="${esc3(ac.review.status)}">
 <div class="acid"><strong>${esc3(ac.id.replace(/^.*-AC-/, "AC-"))}</strong>${ac.revision > 1 ? `<br>${pill(`r${ac.revision}`, "warn")}` : ""}</div>
-<div class="acbody"><textarea class="auto" data-f="ac-statement" data-initial="${esc3(ac.statement)}" aria-label="Text of ${esc3(ac.id)}">${esc3(ac.statement)}</textarea>${prev ? `
+<div class="acbody"><div class="gh" data-f="ac-view">${renderGherkinHtml(ac.statement)}</div><textarea class="auto" hidden data-f="ac-statement" data-initial="${esc3(ac.statement)}" aria-label="Text of ${esc3(ac.id)}">${esc3(ac.statement)}</textarea>${prev ? `
 <div class="prev" data-previous>Before this revision: ${esc3(prev.status)}${prev.comment ? ` - "${esc3(prev.comment)}"` : ""} (the text changed, so it needs a new decision)</div>` : ""}
-<div class="acctl">${marks(`m-${ac.id}`, ac.review.status)}<input type="text" data-f="ac-comment" data-initial="${esc3(ac.review.comment ?? "")}" placeholder="Comment" value="${esc3(ac.review.comment ?? "")}" aria-label="Comment on ${esc3(ac.id)}"><label class="rm"><input type="checkbox" data-f="remove"> Remove</label></div></div></div>`;
+<div class="acctl">${marks(`m-${ac.id}`, ac.review.status)}<input type="text" data-f="ac-comment" data-initial="${esc3(ac.review.comment ?? "")}" placeholder="Comment" value="${esc3(ac.review.comment ?? "")}" aria-label="Comment on ${esc3(ac.id)}"><label class="rm"><input type="checkbox" data-f="remove"> Remove</label><button type="button" class="edit" data-f="ac-edit" aria-label="Edit text of ${esc3(ac.id)}">Edit text</button></div></div></div>`;
     }).join("");
     return `<section class="card req${out ? " out" : ""}" id="req-${esc3(req.id)}" data-req="${esc3(req.id)}" data-rev="${req.revision}">
 <div class="reqhead"><h2><span class="rid">${esc3(req.id)}</span> ${pill(`r${req.revision}`)} ${pill(req.status)}${out ? " " + pill(req.scope, "warn") : ""}</h2><span class="meta">${accepted} of ${req.acceptanceCriteria.length} criteria accepted</span></div>
@@ -11842,7 +11862,7 @@ function renderReview(state2, view, options2 = {}) {
       return renderStoriesReview(state2, options2);
   }
 }
-var CSS, SCRIPT;
+var GHERKIN_KEYWORDS, GHERKIN_RE_SOURCE, CSS, SCRIPT;
 var init_review_html = __esm({
   "node_modules/@praxis/contracts/dist/review-html.js"() {
     init_review_util();
@@ -11850,6 +11870,8 @@ var init_review_html = __esm({
     init_review_submission();
     init_planning();
     init_acceptance_integrity();
+    GHERKIN_KEYWORDS = "\u0414\u0430\u043D\u043E|\u041A\u043E\u0433\u0434\u0430|\u0422\u043E\u0433\u0434\u0430|Given|When|Then";
+    GHERKIN_RE_SOURCE = `(?<![\\p{L}\\p{N}_])(${GHERKIN_KEYWORDS})(?![\\p{L}\\p{N}_-])`;
     CSS = `
 :root{--bg:#fff;--fg:#1d2330;--muted:#5d6678;--line:#d9dde6;--card:#f7f8fb;--accent:#2457d6;--ok:#17803d;--bad:#b42318;--warn:#a15c00;--okbg:#e7f6ec;--badbg:#fdeceb;--on-accent:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171f;--fg:#e6e9f0;--muted:#9aa3b5;--line:#2c3242;--card:#1c202b;--accent:#7aa2ff;--ok:#5ad08a;--bad:#ff8a80;--warn:#ffc266;--okbg:#14301f;--badbg:#3a1a18;--on-accent:#0b1020}}
@@ -11906,6 +11928,10 @@ textarea.reqtext:hover,textarea.reqtext:focus{border-color:var(--line);backgroun
 .ac{display:grid;grid-template-columns:52px 1fr;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
 .acid{font-size:12px;color:var(--muted);padding-top:6px}
 .acbody textarea.auto{border-color:transparent;background:transparent;padding:4px 0;min-height:0}
+.acbody textarea.auto[hidden]{display:none}
+.gh{margin:0;line-height:1.6}.gl{display:block;margin:0 0 6px}
+.kw{font-weight:800;letter-spacing:.03em;-webkit-text-stroke:.4px currentColor}
+.acctl .edit{font-size:12px;padding:2px 8px;margin-left:auto}
 .acbody textarea.auto:hover,.acbody textarea.auto:focus{border-color:var(--line);background:var(--bg);padding:4px 8px}
 .acctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
 .acctl input[type=text]{flex:1;min-width:140px;font-size:13px;padding:3px 8px}
@@ -12016,6 +12042,18 @@ $('#btn-download').addEventListener('click',function(){var t=summary(collect());
 var acc=$('#btn-accept-all');if(acc)acc.addEventListener('click',function(){$$('input[type=radio][value=accepted]').forEach(function(r){if(!r.closest('.card.out'))r.checked=true})});
 $$('[data-accept-card]').forEach(function(b){b.addEventListener('click',function(){$$('input[type=radio][value=accepted]',b.closest('.card')).forEach(function(r){r.checked=true})})});
 function fit(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
+function showGh(view,text){
+  var re=new RegExp(${JSON.stringify(GHERKIN_RE_SOURCE)},'giu');var lines=[],kw=null,from=0,m,t;
+  while((m=re.exec(text))){t=text.slice(from,m.index).trim();if(kw!==null||t)lines.push([kw,t]);kw=m[1].toUpperCase();from=m.index+m[0].length}
+  t=text.slice(from).trim();if(kw!==null||t||!lines.length)lines.push([kw,t]);
+  view.textContent='';
+  lines.forEach(function(l){var s=document.createElement('span');s.className='gl';if(l[0]){var b=document.createElement('b');b.className='kw';b.textContent=l[0];s.appendChild(b);s.appendChild(document.createTextNode(' '))}s.appendChild(document.createTextNode(l[1]));view.appendChild(s)})
+}
+$$('[data-f=ac-edit]').forEach(function(btn){btn.addEventListener('click',function(){
+  var row=btn.closest('[data-ac]');var ta=$('[data-f=ac-statement]',row);var view=$('[data-f=ac-view]',row);
+  if(ta.hidden){ta.hidden=false;view.hidden=true;btn.textContent='Done';fit(ta);ta.focus()}
+  else{showGh(view,ta.value);ta.hidden=true;view.hidden=false;btn.textContent='Edit text'}
+})});
 $$('textarea.auto').forEach(function(t){fit(t);t.addEventListener('input',function(){fit(t)})});
 ${PROTOTYPE_SCRIPT}
 })();
@@ -83059,7 +83097,7 @@ var import_node_fs7 = require("node:fs");
 function runtimeBuildInfo(version4) {
   let embedded = null;
   try {
-    const raw = '{"version":"0.1.0-alpha.49.3","sourceDigest":"49b5f28d1f6d48f4e73e8277f96cb3b454640ec5af74233b33fa3162253a822a","coreBaseline":"e5617a285bf61b8516516c0598d64aa9e34c8e8b","inputs":42}';
+    const raw = '{"version":"0.1.0-alpha.49.3","sourceDigest":"16fcd1d20b4b7fc1752e7b0cd1f1bbf81bd4d3ccd9e8349210e6af7f8341b9e3","coreBaseline":"e60be8b13bb159c7dff97a4464d547d865d75f65","inputs":42}';
     if (raw)
       embedded = JSON.parse(raw);
   } catch {

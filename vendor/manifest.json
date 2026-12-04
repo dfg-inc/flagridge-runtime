@@ -1,6 +1,6 @@
 {
   "version": "0.1.0-alpha.49.3",
-  "baseline": "e5617a285bf61b8516516c0598d64aa9e34c8e8b",
+  "baseline": "3a4d5ba8f6e3fd43787e1a1341090f994821e193",
   "packages": [
     "@praxis/contracts",
     "@praxis/project-config",

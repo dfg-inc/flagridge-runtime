@@ -1,6 +1,6 @@
 {
   "name": "@flagridge/mcp",
-  "version": "0.1.0-alpha.50",
+  "version": "0.1.0-alpha.51",
   "private": true,
   "type": "module",
   "description": "Flagridge MCP adapter for Claude UI / Cowork hosted plugins. Protocol adapter over @flagridge/cli operations; not a second business-logic copy. Bundled into claude-plugins ZIPs; not independently published as tgz because hosted plugins cannot npm-install.",
@@ -24,11 +24,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
-    "@flagridge/cli": "file:../../vendor/flagridge-cli-0.1.0-alpha.50.tgz",
-    "@flagridge/contracts": "file:../../vendor/flagridge-contracts-0.1.0-alpha.50.tgz",
-    "@flagridge/jira": "file:../../vendor/flagridge-jira-0.1.0-alpha.50.tgz",
-    "@flagridge/knowledge": "file:../../vendor/flagridge-knowledge-0.1.0-alpha.50.tgz",
-    "@flagridge/project-config": "file:../../vendor/flagridge-project-config-0.1.0-alpha.50.tgz",
+    "@flagridge/cli": "file:../../vendor/flagridge-cli-0.1.0-alpha.51.tgz",
+    "@flagridge/contracts": "file:../../vendor/flagridge-contracts-0.1.0-alpha.51.tgz",
+    "@flagridge/jira": "file:../../vendor/flagridge-jira-0.1.0-alpha.51.tgz",
+    "@flagridge/knowledge": "file:../../vendor/flagridge-knowledge-0.1.0-alpha.51.tgz",
+    "@flagridge/project-config": "file:../../vendor/flagridge-project-config-0.1.0-alpha.51.tgz",
     "zod": "^4.6.5"
   },
   "files": [

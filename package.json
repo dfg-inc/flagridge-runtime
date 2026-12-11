@@ -1,7 +1,7 @@
 {
   "name": "flagridge-runtime",
   "private": true,
-  "version": "0.1.0-alpha.50",
+  "version": "0.1.0-alpha.51",
   "description": "Flagridge Runtime Desktop Extension (MCPB) and Quality HTTP worker",
   "workspaces": [
     "packages/*",
@@ -12,7 +12,7 @@
     "build": "npm run build -w @flagridge/mcp -w @flagridge/quality-service --if-present",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "pack:mcpb": "node tools/scripts/pack-claude-extension.mjs --version 0.1.0-alpha.50",
+    "pack:mcpb": "node tools/scripts/pack-claude-extension.mjs --version 0.1.0-alpha.51",
     "accept:git-delivery": "FLAGRIDGE_TEST_APPROVALS=1 node tools/scripts/git-delivery-acceptance.mjs",
     "accept:git-delivery-e2e": "FLAGRIDGE_TEST_APPROVALS=1 node tools/scripts/git-delivery-e2e-acceptance.mjs",
     "accept:quality-startup": "node tools/scripts/quality-startup-acceptance.mjs",
@@ -46,12 +46,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@flagridge/cli": "file:vendor/flagridge-cli-0.1.0-alpha.50.tgz",
-    "@flagridge/contracts": "file:vendor/flagridge-contracts-0.1.0-alpha.50.tgz",
-    "@flagridge/jira": "file:vendor/flagridge-jira-0.1.0-alpha.50.tgz",
-    "@flagridge/knowledge": "file:vendor/flagridge-knowledge-0.1.0-alpha.50.tgz",
-    "@flagridge/project-config": "file:vendor/flagridge-project-config-0.1.0-alpha.50.tgz",
-    "@flagridge/vcs": "file:vendor/flagridge-vcs-0.1.0-alpha.50.tgz"
+    "@flagridge/cli": "file:vendor/flagridge-cli-0.1.0-alpha.51.tgz",
+    "@flagridge/contracts": "file:vendor/flagridge-contracts-0.1.0-alpha.51.tgz",
+    "@flagridge/jira": "file:vendor/flagridge-jira-0.1.0-alpha.51.tgz",
+    "@flagridge/knowledge": "file:vendor/flagridge-knowledge-0.1.0-alpha.51.tgz",
+    "@flagridge/project-config": "file:vendor/flagridge-project-config-0.1.0-alpha.51.tgz",
+    "@flagridge/vcs": "file:vendor/flagridge-vcs-0.1.0-alpha.51.tgz"
   },
   "repository": {
     "type": "git",

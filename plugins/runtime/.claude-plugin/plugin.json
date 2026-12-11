@@ -1,6 +1,6 @@
 {
   "name": "flagridge-runtime",
-  "version": "0.1.0-alpha.50",
+  "version": "0.1.0-alpha.51",
   "description": "Flagridge Runtime MCP for Claude Code. Exposes flagridge_* tools over stdio. Classic Claude Desktop continues to use claude-extensions/flagridge-runtime.mcpb.",
   "author": {
     "name": "dfuture-co"

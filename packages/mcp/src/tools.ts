@@ -23,6 +23,9 @@ import {
   type UserApprovalChannel,
   type WorkflowRole,
   parseWorkflowCommand,
+  newCallId,
+  readWorkflowEvents,
+  recordWorkflowEvent,
 } from "@flagridge/contracts";
 import { runtimeBuildInfo, toolOrigin } from "./build-info.js";
 import { containedPath } from "./path-guard.js";
@@ -196,6 +199,43 @@ async function approvalPlan(args: Record<string, unknown>, ctx: OpContext, opts:
     if (error instanceof ApprovalNeedsInput) return result({ ...error.request, subject: error.request.subject });
     throw error;
   }
+}
+
+/**
+ * flagridge_doctor says where the current Work Item's run stands: how many calls the log holds, the last call, the last call that
+ * was not ok, and whether the log's chain is intact. Diagnostic only: a failure to read the log leaves the report as it was.
+ */
+function withEventSummary(data: unknown, repo: string): unknown {
+  if (!data || typeof data !== "object") return data;
+  const record = data as { data?: Record<string, unknown> } & Record<string, unknown>;
+  const target = record.data && typeof record.data === "object" ? record.data : record;
+  try {
+    let current: string | undefined;
+    try {
+      current = loadWorkflow(repo)?.workItem.id;
+    } catch {
+      current = undefined;
+    }
+    const log = readWorkflowEvents(repo, current ?? null, { limit: 1000 });
+    if (log.unavailable) {
+      target.eventLog = { available: false, reason: log.unavailable };
+      return data;
+    }
+    const last = log.events[log.events.length - 1];
+    const notOk = [...log.events].reverse().find((event) => event.status !== "ok");
+    target.eventLog = {
+      available: true,
+      workItemId: current ?? null,
+      events: log.events.length,
+      chainOk: log.chain.ok,
+      lastCall: last ? { at: last.at, tool: last.tool, status: last.status } : null,
+      lastNotOk: notOk ? { at: notOk.at, tool: notOk.tool, action: notOk.action, status: notOk.status, code: notOk.code, traceId: notOk.traceId } : null,
+      readWith: "flagridge_workflow_events",
+    };
+  } catch {
+    /* diagnostic only */
+  }
+  return data;
 }
 
 function withClientReport(data: unknown, client: ClientReport | undefined): unknown {
@@ -373,9 +413,46 @@ export async function callTool(
   const page = approvalPageEnabled() ? approvalPageChannel({ repo, ...(label ? { client: label } : {}), ...(opts.extra?.signal ? { signal: opts.extra.signal } : {}) }) : undefined;
   const dialog = opts.approvalChannel ? automationGuarded(opts.approvalChannel, repo) : undefined;
   const channel: UserApprovalChannel | undefined = dialog ? dialogWithPageFallback(dialog, page, { ...(clientKey(opts.client) ? { clientKey: clientKey(opts.client) } : {}), repo }) : page;
+  const startedAt = Date.now();
   const envelope = await withApprovalChannel(channel, async () => withAuthorization(name, args, await callToolInner(name, rawArgs, opts)));
+  const traced = traceCall(repo, name, args, opts.role, envelope, Date.now() - startedAt);
   // the choke point for tool results and errors: no credential value this process holds leaves in an envelope
-  return redactEnvelope(envelope);
+  return redactEnvelope(traced);
+}
+
+/** Reading the log is not logged, so a diagnosis does not bury what it is looking at. */
+const NOT_TRACED = new Set(["flagridge_workflow_events"]);
+
+function workItemIdOf(args: Record<string, unknown>, envelope: McpEnvelope): string | undefined {
+  const fromArgs = str(args.workItemId);
+  if (fromArgs) return fromArgs;
+  const data = envelope.data as { workItemId?: unknown; workItem?: { id?: unknown } } | null | undefined;
+  const id = data?.workItemId ?? data?.workItem?.id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * One event per tool call, under the Work Item's trace ID (Core: workflow-events.ts). The log is a diagnostic aid: a failure to
+ * write it never changes the result of the call, and nothing reads it to decide an approval or an acceptance.
+ */
+function traceCall(repo: string, name: string, args: Record<string, unknown>, role: string, envelope: McpEnvelope, durationMs: number): McpEnvelope {
+  if (NOT_TRACED.has(name)) return envelope;
+  try {
+    const status = envelope.ok ? "ok" : (envelope.code ?? "").startsWith("APPROVAL_") ? "blocked" : "error";
+    const event = recordWorkflowEvent(repo, {
+      tool: name,
+      role,
+      status,
+      durationMs,
+      workItemId: workItemIdOf(args, envelope) ?? null,
+      action: str(args.action) ?? null,
+      code: envelope.code ?? null,
+      callId: newCallId(),
+    });
+    return event ? { ...envelope, trace: { traceId: event.traceId, callId: event.callId } } : envelope;
+  } catch {
+    return envelope;
+  }
 }
 
 async function callToolInner(
@@ -416,6 +493,37 @@ async function callToolInner(
   const refused = preflight(name, args, ctx, opts.version);
   if (refused) return refused;
   try {
+    if (name === "flagridge_workflow_events") {
+      let current: string | undefined;
+      try {
+        current = loadWorkflow(ctx.repo)?.workItem.id;
+      } catch {
+        current = undefined;
+      }
+      const workItemId = str(args.workItemId) ?? current;
+      const traceId = str(args.traceId);
+      const log = readWorkflowEvents(ctx.repo, workItemId ?? null, {
+        ...(traceId ? { traceId } : {}),
+        ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+      });
+      if (log.unavailable) {
+        return mcpEnvelope({ ok: false, operation: name, version: opts.version, code: "EVENT_LOG_UNAVAILABLE", errors: [`The event log was not read: ${log.unavailable}.`] });
+      }
+      return mcpEnvelope({
+        ok: true,
+        operation: name,
+        version: opts.version,
+        data: {
+          workItemId: workItemId ?? null,
+          events: log.events,
+          chain: log.chain,
+          malformed: log.malformed,
+          truncated: log.truncated,
+          lastNotOk: [...log.events].reverse().find((event) => event.status !== "ok") ?? null,
+          note: "A diagnostic aid, not evidence: nothing in Flagridge uses this log to decide an approval or an acceptance. chain.ok=false means a line was edited, deleted, forged, or written by two processes at once.",
+        },
+      });
+    }
     if (name === "flagridge_approval_plan") {
       return mcpEnvelope({ ok: true, operation: name, version: opts.version, data: await approvalPlan(args, ctx, opts) });
     }
@@ -477,7 +585,7 @@ async function callToolInner(
       });
     }
     const dispatched = await dispatchTool(ops, name, ctx, opts.version, opts.role);
-    const data = name === "flagridge_doctor" ? withClientReport(dispatched, opts.client) : dispatched;
+    const data = name === "flagridge_doctor" ? withEventSummary(withClientReport(dispatched, opts.client), ctx.repo) : dispatched;
     if (
       (
         name === "flagridge_quality_apply" ||

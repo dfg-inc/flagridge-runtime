@@ -1,6 +1,6 @@
 {
   "name": "@flagridge/quality-service",
-  "version": "0.1.0-alpha.50",
+  "version": "0.1.0-alpha.51",
   "private": true,
   "type": "module",
   "description": "Flagridge quality-service: reviews, audits, rollback/return metrics",
@@ -23,8 +23,8 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@flagridge/contracts": "file:../../vendor/flagridge-contracts-0.1.0-alpha.50.tgz",
-    "@flagridge/knowledge": "file:../../vendor/flagridge-knowledge-0.1.0-alpha.50.tgz",
+    "@flagridge/contracts": "file:../../vendor/flagridge-contracts-0.1.0-alpha.51.tgz",
+    "@flagridge/knowledge": "file:../../vendor/flagridge-knowledge-0.1.0-alpha.51.tgz",
     "sql.js": "^1.13.0"
   },
   "devDependencies": {

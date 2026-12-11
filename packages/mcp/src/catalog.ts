@@ -1010,6 +1010,23 @@ export const TOOLS: ToolDef[] = [
     kind: "read",
   },
   {
+    name: "flagridge_workflow_events",
+    description:
+      "READ-ONLY: the event log of a Work Item (kept in the user's Flagridge home, not the repository): every tool call with its trace ID, call ID, tool, workflow action, role, status (ok, error, blocked), error code and duration, and whether the log's hash chain is intact. Use it to find where a run stopped and what failed last. It is a diagnostic aid, never evidence for an approval or an acceptance. It holds no arguments, outputs or credentials.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: repoProp,
+        workItemId: { type: "string", description: "The Work Item. Default: the current one." },
+        traceId: { type: "string", description: "Keep only the events of this trace ID (32 hex characters)." },
+        limit: { type: "number", description: "Return the newest N events (default 200, at most 1000)." },
+      },
+      additionalProperties: false,
+    },
+    roles: ["ba", "architect", "developer", "quality"],
+    kind: "read",
+  },
+  {
     name: "flagridge_approval_plan",
     description:
       "READ-ONLY: the exact plan the client's approval dialog will show for a protected apply tool, computed by Flagridge from the live state. Runs nothing. Use it to show the user what will happen. Nothing taken from it and passed back approves anything.",
